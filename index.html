@@ -141,12 +141,13 @@
   .brand-item:active { transform: scale(0.985); border-color: #ef4444; box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
   .brand-left { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
   .brand-thumb {
-    width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0;
+    width: 48px; height: 48px; border-radius: 10px; flex-shrink: 0;
     background: radial-gradient(circle at 30% 30%, #2a1216, #0d0d10);
-    border: 1px solid rgba(239, 68, 68, 0.4);
+    border: 1px solid rgba(239, 68, 68, 0.45);
     display: flex; align-items: center; justify-content: center;
     overflow: hidden;
   }
+  .brand-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .brand-thumb svg { width: 32px; height: 32px; display: block; }
   .brand-name { font-weight: 800; font-size: 14px; color: #ffffff; letter-spacing: 0.3px; }
   .brand-cat { font-size: 11px; color: #d4d4d8; font-weight: 600; margin-top: 2px; }
@@ -1391,6 +1392,19 @@ function getBottleSvg(category, name) {
   </svg>`;
 }
 
+function getBrandThumbHtml(b) {
+  const custom = (b && b.photo) ? b.photo.trim() : "";
+  if (custom) {
+    return `<img src="${esc(custom)}" alt="${esc(b.name)}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><span style="display:none;">${getBottleSvg(b.category, b.name)}</span>`;
+  }
+  // Check localStorage custom photo override per brandId (optional offline cache)
+  const localPhoto = localStorage.getItem("rbs_photo_" + (b ? b.id : ""));
+  if (localPhoto) {
+    return `<img src="${esc(localPhoto)}" alt="${esc(b.name)}" loading="lazy">`;
+  }
+  return getBottleSvg(b.category, b.name);
+}
+
 function renderSaleBrandList() {
   const date = document.getElementById("saleDate").value || todayISO();
   const q = (document.getElementById("saleSearch").value || "").trim().toLowerCase();
@@ -1425,10 +1439,10 @@ function renderSaleBrandList() {
       html += `
         <div class="brand-item" onclick="openSaleModal('${b.id}')">
           <div class="brand-left">
-            <div class="brand-thumb">${getBottleSvg(b.category, b.name)}</div>
+            <div class="brand-thumb">${getBrandThumbHtml(b)}</div>
             <div style="min-width:0;">
               <div class="brand-name">${esc(b.name)}</div>
-              <div class="brand-cat">${g.title} • Tap to add sale</div>
+              
             </div>
           </div>
           <div class="stock-badges">${badges}</div>
@@ -2244,6 +2258,11 @@ function renderSettingsTab() {
         <span class="s-badge" style="margin-left:4px;">${b.category}</span>
       </div>
       <div class="row" style="gap:4px;">
+        <label class="btn btn-outline btn-sm" style="margin:0; cursor:pointer; color:#f87171;" title="Upload real bottle photo">
+          Photo
+          <input type="file" accept="image/*" style="display:none;" onchange="uploadBrandPhoto('${b.id}', event)">
+        </label>
+        ${b.photo ? `<button class="btn btn-outline btn-sm" style="color:#a1a1aa;" onclick="clearBrandPhoto('${b.id}')" title="Remove photo">No Img</button>` : ""}
         <button class="btn btn-outline btn-sm" onclick="moveBrand(${idx}, -1)">↑</button>
         <button class="btn btn-outline btn-sm" onclick="moveBrand(${idx}, 1)">↓</button>
         <button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="deleteBrand(${idx})">✕</button>
@@ -2265,6 +2284,50 @@ function saveShopDetails() {
 function updateHeader() {
   document.getElementById("hdrShopName").textContent = state.shop.firmName || "ROYAL BEER SHOPEE";
   document.getElementById("hdrShopSub").textContent = `LIC NO: ${state.shop.licNo || ""} • Excise Register`;
+}
+
+function uploadBrandPhoto(brandId, e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const size = 128;
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#141418";
+      ctx.fillRect(0, 0, size, size);
+      const scale = Math.max(size / img.width, size / img.height);
+      const x = (size - img.width * scale) / 2;
+      const y = (size - img.height * scale) / 2;
+      ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+      const br = state.brands.find(b => b.id === brandId);
+      if (br) {
+        br.photo = dataUrl;
+        saveState();
+        renderSaleBrandList();
+        renderSettingsTab();
+        showToast("Real bottle photo saved for " + br.name, "success");
+      }
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearBrandPhoto(brandId) {
+  const br = state.brands.find(b => b.id === brandId);
+  if (!br) return;
+  delete br.photo;
+  localStorage.removeItem("rbs_photo_" + brandId);
+  saveState();
+  renderSaleBrandList();
+  renderSettingsTab();
+  showToast("Photo removed");
 }
 
 function addNewBrand() {
