@@ -1,0 +1,2105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Royal Beer Shopee — Excise & Stock Manager</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --navy: #0f172a;
+    --amber: #d97706;
+    --amber-bg: #fef3c7;
+    --green: #15803d;
+    --green-bg: #dcfce7;
+    --red: #dc2626;
+    --red-bg: #fee2e2;
+    --blue: #2563eb;
+    --blue-bg: #dbeafe;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    padding-bottom: 84px;
+  }
+  /* Header */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: var(--navy); color: #fff;
+    padding: 12px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    box-shadow: 0 2px 10px rgba(15,23,42,0.18);
+  }
+  .brand-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo-badge {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: #f59e0b; color: #0f172a;
+    font-weight: 800; font-size: 16px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .shop-title { font-weight: 800; font-size: 15px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shop-sub { font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sync-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.08); color: #e2e8f0;
+    cursor: pointer;
+  }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+  .sync-pill.online .sync-dot { background: #22c55e; }
+  .sync-pill.offline .sync-dot { background: #ef4444; }
+
+  /* Layout */
+  .container { max-width: 900px; margin: 0 auto; padding: 12px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 14px; margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+  }
+  .card-title { font-size: 15px; font-weight: 800; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+  /* Controls */
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  label.lbl { display: block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+  input[type="text"], input[type="number"], input[type="date"], select, textarea {
+    width: 100%; padding: 10px 12px; border: 1.5px solid var(--line);
+    border-radius: 10px; font-size: 14px; background: #fff; color: var(--ink);
+    outline: none; font-family: inherit;
+  }
+  input:focus, select:focus { border-color: var(--blue); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 14px; border-radius: 10px; border: none;
+    font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .btn-primary { background: var(--navy); color: #fff; }
+  .btn-amber { background: var(--amber); color: #fff; }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-outline { background: #fff; color: var(--ink); border: 1.5px solid var(--line); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .btn-block { width: 100%; }
+
+  /* Pills & Filters */
+  .filter-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin: 10px 0; }
+  .filter-chip {
+    padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--line);
+    background: #fff; color: var(--muted); font-size: 13px; font-weight: 700;
+    white-space: nowrap; cursor: pointer;
+  }
+  .filter-chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  /* Stat badge */
+  .stat-box {
+    background: var(--green-bg); border: 1px solid #bbf7d0; border-radius: 12px;
+    padding: 8px 12px; display: inline-flex; flex-direction: column;
+  }
+  .stat-box .k { font-size: 10px; font-weight: 800; color: var(--green); text-transform: uppercase; }
+  .stat-box .v { font-size: 18px; font-weight: 900; color: #14532d; }
+
+  /* Brand List (One by One) */
+  .section-hdr {
+    font-size: 11px; font-weight: 800; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.6px;
+    padding: 8px 4px 4px; margin-top: 4px;
+  }
+  .brand-item {
+    background: #fff; border: 1.5px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    cursor: pointer; transition: border-color 0.12s, transform 0.08s;
+  }
+  .brand-item:active { transform: scale(0.99); border-color: var(--blue); }
+  .brand-name { font-weight: 800; font-size: 14px; color: var(--ink); }
+  .brand-cat { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .stock-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  .s-badge {
+    font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
+    background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;
+  }
+  .s-badge.has-stock { background: var(--green-bg); color: #14532d; border-color: #bbf7d0; }
+  .s-badge.zero-stock { background: #f8fafc; color: #94a3b8; }
+
+  /* Collapsible Log */
+  .log-toggle {
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; font-weight: 800; font-size: 13px;
+  }
+  .count-pill { background: var(--green-bg); color: var(--green); padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; margin-left: 6px; }
+  .log-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px;
+  }
+
+  /* Modal / Bottom Sheet */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+    z-index: 100; display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet {
+    background: #fff; width: 100%; max-width: 560px;
+    border-radius: 20px 20px 0 0; padding: 16px;
+    max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 -8px 30px rgba(0,0,0,0.22);
+  }
+  @media (min-width: 640px) {
+    .modal-backdrop { align-items: center; padding: 16px; }
+    .modal-sheet { border-radius: 18px; }
+  }
+  .modal-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .modal-title { font-size: 17px; font-weight: 900; }
+  .close-btn {
+    width: 34px; height: 34px; border-radius: 50%; border: none;
+    background: #f1f5f9; font-size: 18px; font-weight: 800; cursor: pointer; color: var(--ink);
+  }
+  .size-card {
+    border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 12px;
+    margin-bottom: 9px; background: #f8fafc;
+  }
+  .size-card.out { opacity: 0.72; background: #fef2f2; border-color: #fecaca; }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .step-btn {
+    width: 38px; height: 38px; border-radius: 10px; border: 1.5px solid var(--line);
+    background: #fff; font-size: 20px; font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step-input { width: 64px !important; text-align: center; font-weight: 800; font-size: 16px !important; padding: 7px !important; }
+  .quick-chips { display: flex; gap: 6px; margin-top: 8px; }
+  .q-chip {
+    padding: 5px 10px; border-radius: 8px; border: 1px solid #cbd5e1;
+    background: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .err-banner {
+    background: var(--red-bg); color: #991b1b; border: 1.5px solid #fca5a5;
+    border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700;
+    margin-bottom: 10px; display: none;
+  }
+  .err-banner.show { display: block; }
+
+  /* Bottom Navigation */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    background: #fff; border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -2px 12px rgba(15,23,42,0.06);
+  }
+  .nav-btn {
+    border: none; background: none; padding: 6px 2px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 11px; font-weight: 700; color: var(--muted); cursor: pointer;
+    font-family: inherit;
+  }
+  .nav-btn .ico { font-size: 19px; line-height: 1; }
+  .nav-btn.active { color: var(--navy); }
+  .nav-btn.active .lbl-t { color: var(--blue); font-weight: 800; }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+    background: var(--navy); color: #fff; padding: 10px 16px;
+    border-radius: 999px; font-size: 13px; font-weight: 700;
+    z-index: 200; display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+    max-width: 92vw; text-align: center;
+  }
+  .toast.show { display: block; }
+  .toast.error { background: var(--red); }
+  .toast.success { background: var(--green); }
+
+  /* Purchase & Supplier styles */
+  .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+  .mode-tab {
+    padding: 9px; border-radius: 10px; border: 1.5px solid var(--line);
+    background: #f8fafc; font-weight: 800; font-size: 12px; cursor: pointer; text-align: center;
+  }
+  .mode-tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .item-line {
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px; margin-bottom: 8px;
+  }
+  .tax-row {
+    display: grid; grid-template-columns: 1.3fr 0.7fr 0.9fr auto; gap: 6px;
+    align-items: center; margin-bottom: 6px;
+  }
+  .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .sum-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+  .sum-card .k { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+  .sum-card .v { font-size: 15px; font-weight: 900; margin-top: 3px; }
+
+  /* Excise Register Table */
+  .report-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid #94a3b8; border-radius: 8px; background: #fff; }
+  .excise-sheet { min-width: 780px; padding: 12px; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; }
+  .excise-sheet.wine-sheet { min-width: 1180px; }
+  .ex-top { text-align: center; font-weight: 900; font-size: 16px; margin-bottom: 6px; letter-spacing: 0.5px; }
+  .ex-meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 8px; gap: 12px; line-height: 1.45; }
+  table.ex-tbl { width: 100%; border-collapse: collapse; font-size: 11px; }
+  table.ex-tbl th, table.ex-tbl td {
+    border: 1px solid #000; padding: 4px 3px; text-align: center;
+  }
+  table.ex-tbl th { background: #f1f5f9; font-weight: 800; }
+  table.ex-tbl td.bname { text-align: left; font-weight: 700; padding-left: 5px; white-space: nowrap; }
+  table.ex-tbl td.tpcol { font-size: 10px; font-weight: 700; max-width: 90px; word-break: break-word; }
+  table.ex-tbl tr.total-row td { background: #e2e8f0; font-weight: 900; }
+  table.ex-tbl tr.grand-row td { background: #cbd5e1; font-weight: 900; font-size: 12px; }
+  .info-banner {
+    background: var(--blue-bg); color: #1e40af; border: 1px solid #bfdbfe;
+    border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 700;
+    margin-bottom: 10px;
+  }
+
+  /* Print Styles (Landscape A4 Excise Register) */
+  @page { size: A4 landscape; margin: 7mm; }
+  @media print {
+    body { background: #fff; padding: 0; margin: 0; }
+    .topbar, .bottom-nav, .no-print, .modal-backdrop, .toast { display: none !important; }
+    .container { max-width: none; padding: 0; margin: 0; }
+    .tab-panel { display: none !important; }
+    #tab-report { display: block !important; }
+    .card { border: none; box-shadow: none; padding: 0; margin: 0; }
+    .report-scroll { overflow: visible; border: none; }
+    .excise-sheet, .excise-sheet.wine-sheet { min-width: 0; width: 100%; padding: 0; }
+    table.ex-tbl { font-size: 9px; }
+    table.ex-tbl th, table.ex-tbl td { padding: 2.5px 2px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar no-print">
+  <div class="brand-head">
+    <div class="logo-badge">RB</div>
+    <div style="min-width:0;">
+      <div class="shop-title" id="hdrShopName">ROYAL BEER SHOPEE</div>
+      <div class="shop-sub" id="hdrShopSub">LIC NO: FL/BR-2/79 • Excise Register</div>
+    </div>
+  </div>
+  <button class="sync-pill" id="syncPill" onclick="openTab('settings')" title="Cloud Sync Status">
+    <span class="sync-dot"></span>
+    <span id="syncText">Local Mode</span>
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="container">
+
+  <!-- ==================== 1. SALE TAB ==================== -->
+  <section id="tab-sale" class="tab-panel active">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div style="flex:1; min-width:145px;">
+          <label class="lbl">Sale Date</label>
+          <input type="date" id="saleDate" onchange="onSaleDateChange()">
+        </div>
+        <div style="padding-top:18px;">
+          <button class="btn btn-outline" onclick="setTodayDate('saleDate'); onSaleDateChange();">Today</button>
+        </div>
+        <div class="stat-box">
+          <span class="k">Sold Today</span>
+          <span class="v" id="soldTodayCount">0 Btl</span>
+        </div>
+      </div>
+
+      <div class="filter-bar" id="saleCatFilters">
+        <button class="filter-chip active" data-cat="ALL" onclick="setSaleFilter('ALL')">All</button>
+        <button class="filter-chip" data-cat="STRONG" onclick="setSaleFilter('STRONG')">Strong Beer</button>
+        <button class="filter-chip" data-cat="MILD" onclick="setSaleFilter('MILD')">Mild Beer</button>
+        <button class="filter-chip" data-cat="WINE" onclick="setSaleFilter('WINE')">Wine</button>
+      </div>
+
+      <div style="position:relative;">
+        <input type="text" id="saleSearch" placeholder="Search brand name (e.g. Kingfisher, Canon)..." oninput="renderSaleBrandList()">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="log-toggle" onclick="toggleSalesLog()">
+        <div>TODAY'S SALES LOG <span class="count-pill" id="salesLogCount">0</span></div>
+        <span id="salesLogArrow">▼</span>
+      </div>
+      <div id="salesLogBody" style="display:none; margin-top:8px;"></div>
+    </div>
+
+    <div id="saleBrandList"></div>
+  </section>
+
+  <!-- ==================== 2. PURCHASE & T.P. TAB ==================== -->
+  <section id="tab-purchase" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span id="purFormTitle">Add Purchase / T.P. Entry</span>
+        <button class="btn btn-outline btn-sm" id="purCancelEditBtn" style="display:none;" onclick="resetPurchaseForm()">Cancel Edit</button>
+      </div>
+
+      <div class="mode-tabs">
+        <button class="mode-tab active" id="modeFullBtn" onclick="setPurchaseMode('FULL')">Full Purchase + T.P.</button>
+        <button class="mode-tab" id="modeTpBtn" onclick="setPurchaseMode('TP_ONLY')">Quick Add T.P. Only</button>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label class="lbl">Date</label>
+          <input type="date" id="purDate">
+        </div>
+        <div>
+          <label class="lbl">T.P. No. (Shows on Report)</label>
+          <input type="text" id="purTpNo" placeholder="e.g. TP-2026/1045">
+        </div>
+      </div>
+
+      <div id="purFullMeta">
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div>
+            <label class="lbl">Supplier Name</label>
+            <input type="text" id="purSupplier" list="supplierDatalist" placeholder="Type or select supplier">
+            <datalist id="supplierDatalist"></datalist>
+          </div>
+          <div>
+            <label class="lbl">Invoice / Bill No.</label>
+            <input type="text" id="purBillNo" placeholder="Optional">
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; margin:12px 0 6px;">
+        <label class="lbl" style="margin:0;">Items Received (Bottles)</label>
+        <button class="btn btn-blue btn-sm" onclick="addPurchaseItemRow()">+ Add Brand</button>
+      </div>
+      <div id="purItemsWrap"></div>
+
+      <div id="purTaxSection" style="margin-top:12px; border-top:1px dashed var(--line); padding-top:10px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+          <label class="lbl" style="margin:0;">Taxes & Charges (Editable)</label>
+          <button class="btn btn-outline btn-sm" onclick="openTaxColsModal()">+ Add / Edit Columns</button>
+        </div>
+        <div id="purTaxInputs"></div>
+
+        <div style="background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:10px; margin-top:8px;">
+          <div class="row" style="justify-content:space-between; font-size:13px; margin-bottom:4px;">
+            <span>Subtotal:</span><strong id="purSubTotal">₹0.00</strong>
+          </div>
+          <div class="row" style="justify-content:space-between; font-size:13px; margin-bottom:4px;">
+            <span>Total Taxes / Adjustments:</span><strong id="purTaxTotal">₹0.00</strong>
+          </div>
+          <div class="row" style="justify-content:space-between; font-size:16px; color:var(--navy); border-top:1px solid var(--line); padding-top:6px;">
+            <strong>Grand Total:</strong><strong id="purGrandTotal">₹0.00</strong>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-green btn-block" style="margin-top:12px; padding:12px;" onclick="savePurchaseEntry()">
+        Save Purchase & Add T.P. to Report
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Saved Purchases & T.P. Entries</div>
+      <div id="purHistoryList"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. SUPPLIERS TAB ==================== -->
+  <section id="tab-suppliers" class="tab-panel">
+    <div class="summary-grid">
+      <div class="sum-card">
+        <div class="k">Outstanding</div>
+        <div class="v" style="color:var(--red);" id="supTotalOut">₹0</div>
+      </div>
+      <div class="sum-card">
+        <div class="k">Purchased</div>
+        <div class="v" style="color:var(--navy);" id="supTotalPur">₹0</div>
+      </div>
+      <div class="sum-card">
+        <div class="k">Total Paid</div>
+        <div class="v" style="color:var(--green);" id="supTotalPaid">₹0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Record Supplier Payment</div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label class="lbl">Supplier</label>
+          <input type="text" id="paySupplier" list="supplierDatalist" placeholder="Supplier name">
+        </div>
+        <div>
+          <label class="lbl">Payment Date</label>
+          <input type="date" id="payDate">
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="lbl">Amount Paid (₹)</label>
+          <input type="number" id="payAmount" min="0" step="0.01" placeholder="0.00">
+        </div>
+        <div>
+          <label class="lbl">Note / Ref No.</label>
+          <input type="text" id="payNote" placeholder="e.g. RTGS / Cash / Cheque">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="saveSupplierPayment()">Save Payment</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Supplier Outstanding Balances</div>
+      <div id="supplierBalancesList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Payment History</div>
+      <div id="supplierPaymentsList"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. EXCISE REPORT TAB ==================== -->
+  <section id="tab-report" class="tab-panel">
+    <div class="card no-print">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div style="flex:1; min-width:140px;">
+          <label class="lbl">Register Date</label>
+          <input type="date" id="reportDate" onchange="renderExciseReport()">
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label class="lbl">Register Type</label>
+          <select id="reportType" onchange="renderExciseReport()">
+            <option value="BEER">BEER-A (Beer Register)</option>
+            <option value="WINE">BEER-A (Wine Register)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn btn-amber" style="flex:1;" onclick="openOpeningModal()">Edit Opening Stock</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+
+    <div id="reportHiddenInfo" class="info-banner no-print" style="display:none;"></div>
+
+    <div class="report-scroll">
+      <div id="exciseSheetContainer"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. SETTINGS TAB ==================== -->
+  <section id="tab-settings" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Cloud Sync (2-Phone Live Data)</span>
+        <span class="s-badge" id="settingsSyncBadge">Checking...</span>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">
+        Connected to Firebase project <strong>royal-beer-shopee</strong>. Use the exact same <strong>Shop Sync ID</strong> on both phones so sales, T.P., stock, and supplier balances sync live.
+      </p>
+      <div class="row" style="margin-bottom:8px;">
+        <div style="flex:1;">
+          <label class="lbl">Shop Sync ID</label>
+          <input type="text" id="cfgSyncId" placeholder="royal-beer-shopee">
+        </div>
+        <div style="padding-top:18px;">
+          <button class="btn btn-blue" onclick="changeSyncId()">Connect</button>
+        </div>
+      </div>
+      <div id="syncErrorBox" class="err-banner"></div>
+      <div class="row">
+        <button class="btn btn-green btn-sm" style="flex:1;" onclick="forcePushCloud()">Sync Now / Push Local Data</button>
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="forcePullCloud()">Pull Latest from Cloud</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Shop & Licensee Details (Excise Header)</div>
+      <div style="margin-bottom:8px;">
+        <label class="lbl">Firm Name</label>
+        <input type="text" id="cfgFirmName">
+      </div>
+      <div style="margin-bottom:8px;">
+        <label class="lbl">Name of Licensee</label>
+        <input type="text" id="cfgLicensee">
+      </div>
+      <div style="margin-bottom:8px;">
+        <label class="lbl">License No.</label>
+        <input type="text" id="cfgLicNo">
+      </div>
+      <div style="margin-bottom:10px;">
+        <label class="lbl">Address</label>
+        <input type="text" id="cfgAddress">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="saveShopDetails()">Save Shop Details</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Add New Brand</div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label class="lbl">Brand Name</label>
+          <input type="text" id="newBrandName" placeholder="e.g. BIRA WHITE">
+        </div>
+        <div>
+          <label class="lbl">Category</label>
+          <select id="newBrandCat">
+            <option value="STRONG">Strong Beer</option>
+            <option value="MILD">Mild Beer</option>
+            <option value="WINE">Wine</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-amber btn-block" onclick="addNewBrand()">+ Add Brand</button>
+      <div id="manageBrandsList" style="margin-top:12px; max-height:260px; overflow-y:auto;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Backup & Restore (JSON)</div>
+      <div class="row">
+        <button class="btn btn-outline" style="flex:1;" onclick="exportBackup()">Export JSON Backup</button>
+        <label class="btn btn-outline" style="flex:1; margin:0; text-align:center;">
+          Import Backup
+          <input type="file" accept=".json" style="display:none;" onchange="importBackup(event)">
+        </label>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ==================== BOTTOM NAV ==================== -->
+<nav class="bottom-nav no-print">
+  <button class="nav-btn active" data-tab="sale" onclick="openTab('sale')">
+    <span class="ico">🍺</span><span class="lbl-t">Sale</span>
+  </button>
+  <button class="nav-btn" data-tab="purchase" onclick="openTab('purchase')">
+    <span class="ico">📦</span><span class="lbl-t">Purchase</span>
+  </button>
+  <button class="nav-btn" data-tab="suppliers" onclick="openTab('suppliers')">
+    <span class="ico">💳</span><span class="lbl-t">Suppliers</span>
+  </button>
+  <button class="nav-btn" data-tab="report" onclick="openTab('report')">
+    <span class="ico">📋</span><span class="lbl-t">Report</span>
+  </button>
+  <button class="nav-btn" data-tab="settings" onclick="openTab('settings')">
+    <span class="ico">⚙️</span><span class="lbl-t">Settings</span>
+  </button>
+</nav>
+
+<!-- ==================== SALE POPUP MODAL ==================== -->
+<div class="modal-backdrop" id="saleModal" onclick="if(event.target===this) closeSaleModal()">
+  <div class="modal-sheet">
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-title" id="saleModalBrand">BRAND NAME</div>
+        <div style="font-size:12px; color:var(--muted);" id="saleModalSub">Select bottle sizes & quantity</div>
+      </div>
+      <button class="close-btn" onclick="closeSaleModal()">×</button>
+    </div>
+    <div class="err-banner" id="saleModalErr"></div>
+    <div id="saleModalSizes"></div>
+    <button class="btn btn-green btn-block" style="margin-top:8px; padding:13px; font-size:15px;" onclick="confirmBrandSale()">
+      Save Sale
+    </button>
+  </div>
+</div>
+
+<!-- ==================== OPENING STOCK MODAL ==================== -->
+<div class="modal-backdrop" id="openingModal" onclick="if(event.target===this) closeOpeningModal()">
+  <div class="modal-sheet" style="max-width:720px;">
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-title">Edit Opening Stock</div>
+        <div style="font-size:12px; color:var(--muted);" id="openingModalSub">Date</div>
+      </div>
+      <button class="close-btn" onclick="closeOpeningModal()">×</button>
+    </div>
+    <div style="margin-bottom:8px;">
+      <input type="text" id="openingSearch" placeholder="Filter brand..." oninput="renderOpeningModalRows()">
+    </div>
+    <div id="openingModalRows" style="max-height:55vh; overflow-y:auto;"></div>
+    <button class="btn btn-green btn-block" style="margin-top:10px; padding:12px;" onclick="saveOpeningStock()">
+      Save Opening Stock
+    </button>
+  </div>
+</div>
+
+<!-- ==================== TAX COLUMNS MODAL ==================== -->
+<div class="modal-backdrop" id="taxColsModal" onclick="if(event.target===this) closeTaxColsModal()">
+  <div class="modal-sheet">
+    <div class="modal-hdr">
+      <div class="modal-title">Manage Tax & Charge Columns</div>
+      <button class="close-btn" onclick="closeTaxColsModal()">×</button>
+    </div>
+    <div id="taxColsManagerList"></div>
+    <div style="border-top:1px solid var(--line); padding-top:10px; margin-top:10px;">
+      <label class="lbl">Add Custom Column</label>
+      <div class="grid-3" style="margin-bottom:8px;">
+        <input type="text" id="newColName" placeholder="Name (e.g. Cess)">
+        <select id="newColMode">
+          <option value="pct">Percent (%)</option>
+          <option value="rs">Fixed (₹)</option>
+        </select>
+        <select id="newColSign">
+          <option value="1">Add (+)</option>
+          <option value="-1">Deduct (-)</option>
+        </select>
+      </div>
+      <button class="btn btn-blue btn-block" onclick="addCustomTaxCol()">+ Add Column</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== CONSTANTS & DEFAULT DATA ====================
+const BEER_SIZES = ["650ML", "500ML", "330ML"];
+const WINE_SIZES = ["750ML", "650ML", "500ML", "375ML", "330ML", "250ML", "180ML"];
+const STORAGE_KEY = "royal_beer_shopee_state_v3";
+const SYNC_ID_KEY = "royal_beer_shopee_sync_id";
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCqD6civ-ffwWHtMs5Zc25jIdAyX9ZvKBE",
+  authDomain: "royal-beer-shopee.firebaseapp.com",
+  projectId: "royal-beer-shopee",
+  storageBucket: "royal-beer-shopee.firebasestorage.app",
+  messagingSenderId: "834355175051",
+  appId: "1:834355175051:web:c96f891937b91c61ffbe8e",
+  measurementId: "G-HC27CNMXQS"
+};
+
+const DEFAULT_BRANDS = [
+  // Strong Beer
+  { id: "b_kf_st", name: "KINGFISHER STRONG", category: "STRONG" },
+  { id: "b_canon", name: "CANON", category: "STRONG" },
+  { id: "b_bud_mag", name: "BUDWEISER MANGUM", category: "STRONG" },
+  { id: "b_hay2000", name: "HAYWARD 2000", category: "STRONG" },
+  { id: "b_tub_st", name: "TUBORG STRONG", category: "STRONG" },
+  { id: "b_tub_cl", name: "TUBORG CLASSIC", category: "STRONG" },
+  { id: "b_carl_st", name: "CARLESBERG STRONG", category: "STRONG" },
+  { id: "b_kf_umax", name: "KINGFISHER ULTRA MAX", category: "STRONG" },
+  { id: "b_kf_sm", name: "KINGFISHER SMOOTH", category: "STRONG" },
+  { id: "b_godf", name: "GODFATHER", category: "STRONG" },
+  { id: "b_mounts", name: "MOUNTS", category: "STRONG" },
+  { id: "b_rc_st", name: "ROYAL CHALLENGE ST", category: "STRONG" },
+  { id: "b_lp_st", name: "LONDON PLISNER ST", category: "STRONG" },
+  { id: "b_kj_st", name: "K.J.STRONG", category: "STRONG" },
+  { id: "b_kang1000", name: "KANGAROO1000", category: "STRONG" },
+  { id: "b_highv", name: "HIGHVOLTAGE", category: "STRONG" },
+  { id: "b_stok", name: "STOK", category: "STRONG" },
+  { id: "b_bul_st", name: "BULLET STRONG", category: "STRONG" },
+  { id: "b_hay5000", name: "HAYWARD 5000", category: "STRONG" },
+  // Mild Beer
+  { id: "b_bud_pre", name: "BUDWEISER PRE", category: "MILD" },
+  { id: "b_rc", name: "ROYAL CHALLENGE", category: "MILD" },
+  { id: "b_lp", name: "LONDON PLISNER", category: "MILD" },
+  { id: "b_carl_sm", name: "CARLESBERG SMOOTH", category: "MILD" },
+  { id: "b_kf_ult", name: "KINGFISHER ULTRA", category: "MILD" },
+  { id: "b_heink", name: "HEINKEN", category: "MILD" },
+  { id: "b_kang", name: "KANGAROO", category: "MILD" },
+  { id: "b_tub_gr", name: "TUBORG GREEN", category: "MILD" },
+  { id: "b_corona", name: "CORONA", category: "MILD" },
+  { id: "b_hoeg", name: "HOEGARDEN", category: "MILD" },
+  { id: "b_hoeg_r", name: "HOEGARDEN ROSE", category: "MILD" },
+  { id: "b_bullet", name: "BULLET", category: "MILD" },
+  { id: "b_hoeg_n", name: "HOEGARDEN NECTAINE", category: "MILD" },
+  // Wine
+  { id: "w_dia_red", name: "DIA RED", category: "WINE" },
+  { id: "w_mad_red", name: "MADIRA RED", category: "WINE" },
+  { id: "w_sidus", name: "SIDUS PORT", category: "WINE" },
+  { id: "w_g9", name: "G9 PORT WINE", category: "WINE" },
+  { id: "w_santa", name: "SANTA CRUZ", category: "WINE" },
+  { id: "w_sula1000", name: "SULA PORT 1000", category: "WINE" },
+  { id: "w_khass", name: "KHASS DR GRAPS", category: "WINE" },
+  { id: "w_gogo", name: "GOGO", category: "WINE" },
+  { id: "w_carrib", name: "CARRIBEAN STAR", category: "WINE" },
+  { id: "w_beloti", name: "BELOTI HOPS", category: "WINE" },
+  { id: "w_rio_red", name: "RIO RED", category: "WINE" },
+  { id: "w_rio_gold", name: "RIO GOLD", category: "WINE" },
+  { id: "w_rio_spr", name: "RIO SPRITZER", category: "WINE" },
+  { id: "w_rio_dry", name: "RIO DRY CAN", category: "WINE" },
+  { id: "w_lg_lem", name: "L.G LEMON", category: "WINE" },
+  { id: "w_lg_app", name: "L.G APPLE", category: "WINE" },
+  { id: "w_lg_org", name: "L.G ORANGE", category: "WINE" },
+  { id: "w_lg_cran", name: "L.G. CARNBERRY", category: "WINE" },
+  { id: "w_style", name: "STYLEMAN", category: "WINE" },
+  { id: "w_samson", name: "SAMSON XXX", category: "WINE" },
+  { id: "w_yconic", name: "YCONIC", category: "WINE" },
+  { id: "w_khiladi", name: "KHILADI 333", category: "WINE" },
+  { id: "w_atrangi", name: "DR.ATRANGI", category: "WINE" },
+  { id: "w_zipp", name: "ZIPP", category: "WINE" },
+  { id: "w_7p", name: "7 PEAKS", category: "WINE" },
+  { id: "w_7pr", name: "7 PEAKS RED", category: "WINE" },
+  { id: "w_migo_r", name: "MIGO RED", category: "WINE" },
+  { id: "w_migo_w", name: "MIGO WHITE", category: "WINE" },
+  { id: "w_bro_rico", name: "BRO CODE RICO", category: "WINE" },
+  { id: "w_bro_red", name: "BRO RED", category: "WINE" },
+  { id: "w_go_app", name: "GO APPLE GREEN", category: "WINE" },
+  { id: "w_zam_cit", name: "ZAMANA CITRUS", category: "WINE" },
+  { id: "w_shotgun", name: "SHOTGUN", category: "WINE" },
+  { id: "w_lifeline", name: "LIFELINE", category: "WINE" },
+  { id: "w_zam_crs", name: "ZAMANA CRSTAL", category: "WINE" },
+  { id: "w_zam_trp", name: "ZAMANA TROPIC", category: "WINE" },
+  { id: "w_eston", name: "ESTON TUKTUK JAMUN", category: "WINE" }
+];
+
+const DEFAULT_TAX_COLS = [
+  { id: "vat", name: "VAT", mode: "pct", sign: 1, defaultVal: 0 },
+  { id: "excise", name: "Excise / Special Fee", mode: "rs", sign: 1, defaultVal: 0 },
+  { id: "tcs", name: "TCS", mode: "pct", sign: 1, defaultVal: 1 },
+  { id: "freight", name: "Freight / Transport", mode: "rs", sign: 1, defaultVal: 0 },
+  { id: "discount", name: "Discount", mode: "rs", sign: -1, defaultVal: 0 }
+];
+
+function getDefaultState() {
+  return {
+    updatedAt: 0,
+    shop: {
+      firmName: "ROYAL BEER SHOPEE",
+      licensee: "RAJENDRA ARJUN LATE",
+      licNo: "FL/BR-2/79",
+      address: "SHOP NO 11, BK PLAZA, DHADNAKA, SAGWAN, BULDHANA"
+    },
+    brands: JSON.parse(JSON.stringify(DEFAULT_BRANDS)),
+    taxColumns: JSON.parse(JSON.stringify(DEFAULT_TAX_COLS)),
+    openingOverrides: {}, // { "YYYY-MM-DD": { brandId: { size: qty } } }
+    sales: [],            // [{ id, date, brandId, size, qty, ts }]
+    purchases: [],        // [{ id, date, mode, tpNo, supplier, billNo, items:[{brandId,size,qty,rate}], taxes:[{id,name,mode,sign,val,amt}], subTotal, taxTotal, grandTotal, ts }]
+    payments: []          // [{ id, date, supplier, amount, note, ts }]
+  };
+}
+
+let state = getDefaultState();
+let saleFilter = "ALL";
+let activeSaleBrandId = null;
+let purchaseMode = "FULL";
+let editingPurchaseId = null;
+let purDraftItems = [];
+let purDraftTaxVals = {};
+
+// Firebase globals
+let db = null;
+let unsubscribeCloud = null;
+let syncId = localStorage.getItem(SYNC_ID_KEY) || "royal-beer-shopee";
+let isApplyingRemote = false;
+
+// ==================== UTILITIES ====================
+function todayISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatExciseDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  const months = ["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
+  return `${d}-${months[parseInt(m,10)-1] || m}-${y}`;
+}
+
+function uid(prefix) {
+  return prefix + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+}
+
+function sizesForBrand(brand) {
+  return brand && brand.category === "WINE" ? WINE_SIZES : BEER_SIZES;
+}
+
+function getBrand(id) {
+  return state.brands.find(b => b.id === id);
+}
+
+function showToast(msg, type = "") {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = "toast show" + (type ? " " + type : "");
+  clearTimeout(showToast._tm);
+  showToast._tm = setTimeout(() => { t.className = "toast"; }, 2600);
+}
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function setTodayDate(id) {
+  document.getElementById(id).value = todayISO();
+}
+
+// ==================== STORAGE & FIREBASE SYNC ====================
+function loadLocalState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const def = getDefaultState();
+      state = {
+        ...def,
+        ...parsed,
+        shop: { ...def.shop, ...(parsed.shop || {}) },
+        brands: Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : def.brands,
+        taxColumns: Array.isArray(parsed.taxColumns) && parsed.taxColumns.length ? parsed.taxColumns : def.taxColumns,
+        openingOverrides: parsed.openingOverrides || {},
+        sales: Array.isArray(parsed.sales) ? parsed.sales : [],
+        purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
+        payments: Array.isArray(parsed.payments) ? parsed.payments : []
+      };
+    }
+  } catch (e) {
+    console.warn("Local load error:", e);
+  }
+}
+
+function saveState(pushToCloud = true) {
+  state.updatedAt = Date.now();
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn("Local save error:", e);
+  }
+  if (pushToCloud && !isApplyingRemote && db) {
+    pushStateToFirestore();
+  }
+}
+
+function setSyncStatus(mode, text, errMsg = "") {
+  const pill = document.getElementById("syncPill");
+  const st = document.getElementById("syncText");
+  const badge = document.getElementById("settingsSyncBadge");
+  const errBox = document.getElementById("syncErrorBox");
+  pill.className = "sync-pill " + mode;
+  st.textContent = text;
+  if (badge) {
+    badge.textContent = text;
+    badge.className = "s-badge " + (mode === "online" ? "has-stock" : "");
+  }
+  if (errBox) {
+    if (errMsg) {
+      errBox.textContent = errMsg;
+      errBox.classList.add("show");
+    } else {
+      errBox.textContent = "";
+      errBox.classList.remove("show");
+    }
+  }
+}
+
+function initFirebase() {
+  try {
+    if (typeof firebase === "undefined") {
+      setSyncStatus("offline", "Offline / Local", "Firebase SDK not loaded (offline mode). Your data is saved on this phone.");
+      return;
+    }
+    if (!firebase.apps.length) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    db = firebase.firestore();
+    connectSyncListener();
+  } catch (e) {
+    setSyncStatus("offline", "Offline / Local", "Firebase init error: " + e.message);
+  }
+}
+
+function connectSyncListener() {
+  if (!db) return;
+  if (unsubscribeCloud) {
+    try { unsubscribeCloud(); } catch (_) {}
+    unsubscribeCloud = null;
+  }
+  const cleanId = (syncId || "royal-beer-shopee").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+  syncId = cleanId || "royal-beer-shopee";
+  localStorage.setItem(SYNC_ID_KEY, syncId);
+  const inp = document.getElementById("cfgSyncId");
+  if (inp) inp.value = syncId;
+
+  setSyncStatus("", "Syncing...");
+  const docRef = db.collection("shops").doc(syncId);
+
+  unsubscribeCloud = docRef.onSnapshot(
+    (snap) => {
+      if (snap.exists) {
+        const remote = snap.data();
+        if (remote && remote.payload) {
+          try {
+            const parsed = JSON.parse(remote.payload);
+            if ((parsed.updatedAt || 0) > (state.updatedAt || 0)) {
+              isApplyingRemote = true;
+              const def = getDefaultState();
+              state = {
+                ...def,
+                ...parsed,
+                shop: { ...def.shop, ...(parsed.shop || {}) },
+                brands: Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : def.brands,
+                taxColumns: Array.isArray(parsed.taxColumns) && parsed.taxColumns.length ? parsed.taxColumns : def.taxColumns
+              };
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              isApplyingRemote = false;
+              renderAll();
+            }
+          } catch (err) {
+            console.warn("Remote parse error:", err);
+          }
+        }
+        setSyncStatus("online", "Online Synced");
+      } else {
+        // First time: push local state up so cloud doc exists
+        pushStateToFirestore();
+      }
+    },
+    (err) => {
+      setSyncStatus("offline", "Offline / Local", "Cloud sync blocked: " + (err.message || err.code));
+    }
+  );
+}
+
+function pushStateToFirestore() {
+  if (!db) return;
+  const docRef = db.collection("shops").doc(syncId);
+  docRef.set({
+    updatedAt: state.updatedAt || Date.now(),
+    payload: JSON.stringify(state)
+  }).then(() => {
+    setSyncStatus("online", "Online Synced");
+  }).catch((err) => {
+    setSyncStatus("offline", "Sync Failed", "Could not save to cloud: " + (err.message || err.code));
+  });
+}
+
+function changeSyncId() {
+  const val = document.getElementById("cfgSyncId").value.trim();
+  if (!val) return showToast("Enter a Shop Sync ID", "error");
+  syncId = val;
+  connectSyncListener();
+  showToast("Connected to Sync ID: " + syncId, "success");
+}
+
+function forcePushCloud() {
+  if (!db) return showToast("Firebase not connected", "error");
+  state.updatedAt = Date.now();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  pushStateToFirestore();
+  showToast("Pushed local data to cloud", "success");
+}
+
+function forcePullCloud() {
+  if (!db) return showToast("Firebase not connected", "error");
+  db.collection("shops").doc(syncId).get().then((snap) => {
+    if (!snap.exists || !snap.data().payload) {
+      return showToast("No cloud data found yet for this ID", "error");
+    }
+    const parsed = JSON.parse(snap.data().payload);
+    isApplyingRemote = true;
+    state = { ...getDefaultState(), ...parsed };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    isApplyingRemote = false;
+    renderAll();
+    setSyncStatus("online", "Online Synced");
+    showToast("Pulled latest data from cloud", "success");
+  }).catch(err => showToast("Pull failed: " + err.message, "error"));
+}
+
+// ==================== STOCK ENGINE (AUTO CARRY-FORWARD) ====================
+function computeRegisterForDate(targetDate) {
+  // Collect all relevant dates up to targetDate
+  const dateSet = new Set([targetDate]);
+  Object.keys(state.openingOverrides || {}).forEach(d => { if (d <= targetDate) dateSet.add(d); });
+  state.sales.forEach(s => { if (s.date <= targetDate) dateSet.add(s.date); });
+  state.purchases.forEach(p => { if (p.date <= targetDate) dateSet.add(p.date); });
+
+  const sortedDates = Array.from(dateSet).sort();
+
+  // Initialize running stock map: brandId -> { size -> qty }
+  const running = {};
+  state.brands.forEach(b => {
+    running[b.id] = {};
+    sizesForBrand(b).forEach(sz => running[b.id][sz] = 0);
+  });
+
+  // Index daily sales, receipts, and TP numbers
+  const salesByDate = {};
+  state.sales.forEach(s => {
+    if (s.date > targetDate) return;
+    if (!salesByDate[s.date]) salesByDate[s.date] = {};
+    if (!salesByDate[s.date][s.brandId]) salesByDate[s.date][s.brandId] = {};
+    salesByDate[s.date][s.brandId][s.size] = (salesByDate[s.date][s.brandId][s.size] || 0) + Number(s.qty || 0);
+  });
+
+  const recByDate = {};
+  const tpByDate = {};
+  state.purchases.forEach(p => {
+    if (p.date > targetDate) return;
+    if (!recByDate[p.date]) recByDate[p.date] = {};
+    if (!tpByDate[p.date]) tpByDate[p.date] = {};
+    (p.items || []).forEach(it => {
+      if (!recByDate[p.date][it.brandId]) recByDate[p.date][it.brandId] = {};
+      recByDate[p.date][it.brandId][it.size] = (recByDate[p.date][it.brandId][it.size] || 0) + Number(it.qty || 0);
+      if (p.tpNo && p.tpNo.trim()) {
+        if (!tpByDate[p.date][it.brandId]) tpByDate[p.date][it.brandId] = new Set();
+        tpByDate[p.date][it.brandId].add(p.tpNo.trim());
+      }
+    });
+  });
+
+  let targetResult = {};
+  for (const d of sortedDates) {
+    const ov = (state.openingOverrides && state.openingOverrides[d]) || {};
+    const dSales = salesByDate[d] || {};
+    const dRec = recByDate[d] || {};
+    const dTp = tpByDate[d] || {};
+
+    const daySnapshot = {};
+    state.brands.forEach(b => {
+      const sizes = sizesForBrand(b);
+      const opening = {}, receipt = {}, sales = {}, closing = {};
+      sizes.forEach(sz => {
+        let op = running[b.id][sz] || 0;
+        if (ov[b.id] && ov[b.id][sz] !== undefined && ov[b.id][sz] !== "") {
+          op = Number(ov[b.id][sz]) || 0;
+        }
+        const rc = (dRec[b.id] && dRec[b.id][sz]) || 0;
+        const sl = (dSales[b.id] && dSales[b.id][sz]) || 0;
+        const cl = op + rc - sl;
+        opening[sz] = op;
+        receipt[sz] = rc;
+        sales[sz] = sl;
+        closing[sz] = cl;
+        running[b.id][sz] = cl;
+      });
+      daySnapshot[b.id] = {
+        tpNo: dTp[b.id] ? Array.from(dTp[b.id]).join(", ") : "",
+        opening, receipt, sales, closing
+      };
+    });
+
+    if (d === targetDate) targetResult = daySnapshot;
+  }
+
+  return targetResult;
+}
+
+// ==================== NAVIGATION ====================
+function openTab(tabName) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  const panel = document.getElementById("tab-" + tabName);
+  if (panel) panel.classList.add("active");
+  const btn = document.querySelector(`.nav-btn[data-tab="${tabName}"]`);
+  if (btn) btn.classList.add("active");
+
+  if (tabName === "sale") renderSaleTab();
+  if (tabName === "purchase") renderPurchaseTab();
+  if (tabName === "suppliers") renderSuppliersTab();
+  if (tabName === "report") renderExciseReport();
+  if (tabName === "settings") renderSettingsTab();
+}
+
+// ==================== 1. SALE TAB ====================
+function setSaleFilter(cat) {
+  saleFilter = cat;
+  document.querySelectorAll("#saleCatFilters .filter-chip").forEach(c => {
+    c.classList.toggle("active", c.dataset.cat === cat);
+  });
+  renderSaleBrandList();
+}
+
+function onSaleDateChange() {
+  renderSaleTab();
+}
+
+function renderSaleTab() {
+  const date = document.getElementById("saleDate").value || todayISO();
+  const todaySales = state.sales.filter(s => s.date === date);
+  const totalSold = todaySales.reduce((a, s) => a + Number(s.qty || 0), 0);
+  document.getElementById("soldTodayCount").textContent = `${totalSold} Btl`;
+  document.getElementById("salesLogCount").textContent = todaySales.length;
+
+  // Render Sales Log
+  const logBody = document.getElementById("salesLogBody");
+  if (!todaySales.length) {
+    logBody.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:6px 0;">No sales recorded for ${date}.</div>`;
+  } else {
+    logBody.innerHTML = todaySales.slice().reverse().map(s => {
+      const b = getBrand(s.brandId);
+      return `
+        <div class="log-row">
+          <div>
+            <strong>${esc(b ? b.name : "Unknown")}</strong>
+            <span class="s-badge" style="margin-left:4px;">${esc(s.size)}</span>
+            <span style="font-weight:800; color:var(--green); margin-left:6px;">× ${s.qty}</span>
+          </div>
+          <button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="deleteSale('${s.id}')">Undo</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  renderSaleBrandList();
+}
+
+function toggleSalesLog() {
+  const body = document.getElementById("salesLogBody");
+  const arrow = document.getElementById("salesLogArrow");
+  const isOpen = body.style.display !== "none";
+  body.style.display = isOpen ? "none" : "block";
+  arrow.textContent = isOpen ? "▼" : "▲";
+}
+
+function renderSaleBrandList() {
+  const date = document.getElementById("saleDate").value || todayISO();
+  const q = (document.getElementById("saleSearch").value || "").trim().toLowerCase();
+  const reg = computeRegisterForDate(date);
+  const wrap = document.getElementById("saleBrandList");
+
+  const groups = [
+    { key: "STRONG", title: "Strong Beer" },
+    { key: "MILD", title: "Mild Beer" },
+    { key: "WINE", title: "Wine" }
+  ];
+
+  let html = "";
+  groups.forEach(g => {
+    if (saleFilter !== "ALL" && saleFilter !== g.key) return;
+    const list = state.brands.filter(b => b.category === g.key && (!q || b.name.toLowerCase().includes(q)));
+    if (!list.length) return;
+
+    html += `<div class="section-hdr">${g.title} (${list.length})</div>`;
+    list.forEach(b => {
+      const info = reg[b.id];
+      const sizes = sizesForBrand(b);
+      let badges = "";
+      sizes.forEach(sz => {
+        const av = info ? (info.closing[sz] || 0) : 0;
+        if (b.category !== "WINE" || av > 0) {
+          badges += `<span class="s-badge ${av > 0 ? "has-stock" : "zero-stock"}">${sz}: ${av}</span>`;
+        }
+      });
+      if (!badges) badges = `<span class="s-badge zero-stock">Out of Stock (0)</span>`;
+
+      html += `
+        <div class="brand-item" onclick="openSaleModal('${b.id}')">
+          <div>
+            <div class="brand-name">${esc(b.name)}</div>
+            <div class="brand-cat">${g.title} • Tap to add sale</div>
+          </div>
+          <div class="stock-badges">${badges}</div>
+        </div>
+      `;
+    });
+  });
+
+  if (!html) {
+    html = `<div class="card" style="text-align:center; color:var(--muted);">No matching brands found.</div>`;
+  }
+  wrap.innerHTML = html;
+}
+
+function openSaleModal(brandId) {
+  const b = getBrand(brandId);
+  if (!b) return;
+  activeSaleBrandId = brandId;
+  const date = document.getElementById("saleDate").value || todayISO();
+  const reg = computeRegisterForDate(date);
+  const info = reg[brandId];
+
+  document.getElementById("saleModalBrand").textContent = b.name;
+  document.getElementById("saleModalSub").textContent = `Date: ${date} • Tap + or enter quantity`;
+  const err = document.getElementById("saleModalErr");
+  err.classList.remove("show");
+  err.textContent = "";
+
+  const sizes = sizesForBrand(b);
+  document.getElementById("saleModalSizes").innerHTML = sizes.map(sz => {
+    const avail = info ? (info.closing[sz] || 0) : 0;
+    const isZero = avail <= 0;
+    return `
+      <div class="size-card ${isZero ? "out" : ""}">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <div style="font-weight:900; font-size:15px;">${sz}</div>
+            <div style="font-size:12px; font-weight:700; color:${isZero ? "var(--red)" : "var(--green)"};">
+              ${isZero ? "Out of Stock (0 Available)" : `Available: ${avail} Btl`}
+            </div>
+          </div>
+          <div class="stepper">
+            <button class="step-btn" onclick="stepSaleQty('${sz}', -1, ${avail})">−</button>
+            <input type="number" min="0" class="step-input" id="sqty_${sz}" value="0" data-avail="${avail}" oninput="validateSaleInput('${sz}', ${avail})">
+            <button class="step-btn" onclick="stepSaleQty('${sz}', 1, ${avail})">+</button>
+          </div>
+        </div>
+        <div class="quick-chips">
+          <button class="q-chip" onclick="stepSaleQty('${sz}', 1, ${avail})">+1</button>
+          <button class="q-chip" onclick="stepSaleQty('${sz}', 6, ${avail})">+6</button>
+          <button class="q-chip" onclick="stepSaleQty('${sz}', 12, ${avail})">+12</button>
+          <button class="q-chip" onclick="document.getElementById('sqty_${sz}').value=0; hideSaleErr();">Clear</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  document.getElementById("saleModal").classList.add("open");
+}
+
+function showSaleErr(msg) {
+  const err = document.getElementById("saleModalErr");
+  err.textContent = msg;
+  err.classList.add("show");
+  showToast(msg, "error");
+}
+
+function hideSaleErr() {
+  const err = document.getElementById("saleModalErr");
+  err.textContent = "";
+  err.classList.remove("show");
+}
+
+function stepSaleQty(sz, delta, avail) {
+  const inp = document.getElementById("sqty_" + sz);
+  const cur = parseInt(inp.value, 10) || 0;
+  const next = cur + delta;
+  if (delta > 0 && avail <= 0) {
+    inp.value = 0;
+    return showSaleErr(`Cannot sell ${sz}: Stock is 0 (Out of Stock)!`);
+  }
+  if (next > avail) {
+    return showSaleErr(`Cannot sell ${next} of ${sz}: Only ${avail} available in stock!`);
+  }
+  hideSaleErr();
+  inp.value = Math.max(0, next);
+}
+
+function validateSaleInput(sz, avail) {
+  const inp = document.getElementById("sqty_" + sz);
+  const val = parseInt(inp.value, 10) || 0;
+  if (val > 0 && avail <= 0) {
+    inp.value = 0;
+    return showSaleErr(`Cannot sell ${sz}: Stock is 0 (Out of Stock)!`);
+  }
+  if (val > avail) {
+    return showSaleErr(`Cannot sell ${val} of ${sz}: Only ${avail} available in stock!`);
+  }
+  hideSaleErr();
+}
+
+function closeSaleModal() {
+  document.getElementById("saleModal").classList.remove("open");
+  activeSaleBrandId = null;
+}
+
+function confirmBrandSale() {
+  if (!activeSaleBrandId) return;
+  const b = getBrand(activeSaleBrandId);
+  const date = document.getElementById("saleDate").value || todayISO();
+  const reg = computeRegisterForDate(date);
+  const info = reg[activeSaleBrandId];
+  const sizes = sizesForBrand(b);
+
+  const toAdd = [];
+  for (const sz of sizes) {
+    const inp = document.getElementById("sqty_" + sz);
+    const qty = parseInt(inp.value, 10) || 0;
+    const avail = info ? (info.closing[sz] || 0) : 0;
+    if (qty < 0) {
+      return showSaleErr(`Invalid negative quantity for ${sz}.`);
+    }
+    if (qty > 0) {
+      if (avail <= 0) {
+        return showSaleErr(`Error: ${b.name} (${sz}) has 0 stock. Cannot add to sale or report.`);
+      }
+      if (qty > avail) {
+        return showSaleErr(`Error: Only ${avail} bottles of ${b.name} (${sz}) in stock.`);
+      }
+      toAdd.push({ sz, qty });
+    }
+  }
+
+  if (!toAdd.length) {
+    return showSaleErr("Please enter quantity greater than 0 for at least one available size.");
+  }
+
+  toAdd.forEach(item => {
+    state.sales.push({
+      id: uid("sl"),
+      date,
+      brandId: activeSaleBrandId,
+      size: item.sz,
+      qty: item.qty,
+      ts: Date.now()
+    });
+  });
+
+  saveState();
+  closeSaleModal();
+  renderSaleTab();
+  showToast(`Saved sale for ${b.name}`, "success");
+}
+
+function deleteSale(id) {
+  state.sales = state.sales.filter(s => s.id !== id);
+  saveState();
+  renderSaleTab();
+  showToast("Sale undone");
+}
+
+// ==================== 2. PURCHASE & T.P. TAB ====================
+function setPurchaseMode(mode) {
+  purchaseMode = mode;
+  document.getElementById("modeFullBtn").classList.toggle("active", mode === "FULL");
+  document.getElementById("modeTpBtn").classList.toggle("active", mode === "TP_ONLY");
+  document.getElementById("purFullMeta").style.display = mode === "FULL" ? "block" : "none";
+  document.getElementById("purTaxSection").style.display = mode === "FULL" ? "block" : "none";
+  renderPurchaseItemRows();
+}
+
+function renderPurchaseTab() {
+  updateSupplierDatalist();
+  if (!purDraftItems.length) {
+    addPurchaseItemRow(false);
+  } else {
+    renderPurchaseItemRows();
+  }
+  renderPurchaseTaxInputs();
+  recalcPurchaseTotals();
+  renderPurchaseHistory();
+}
+
+function addPurchaseItemRow(rerender = true) {
+  const firstBrand = state.brands[0];
+  purDraftItems.push({
+    brandId: firstBrand ? firstBrand.id : "",
+    size: firstBrand ? sizesForBrand(firstBrand)[0] : "650ML",
+    qty: 1,
+    rate: 0
+  });
+  if (rerender) {
+    renderPurchaseItemRows();
+    recalcPurchaseTotals();
+  }
+}
+
+function renderPurchaseItemRows() {
+  const wrap = document.getElementById("purItemsWrap");
+  const isFull = purchaseMode === "FULL";
+  wrap.innerHTML = purDraftItems.map((it, idx) => {
+    const b = getBrand(it.brandId) || state.brands[0];
+    const sizes = sizesForBrand(b);
+    if (!sizes.includes(it.size)) it.size = sizes[0];
+    const brandOpts = state.brands.map(br =>
+      `<option value="${br.id}" ${br.id === it.brandId ? "selected" : ""}>${esc(br.name)} (${br.category})</option>`
+    ).join("");
+    const sizeOpts = sizes.map(sz =>
+      `<option value="${sz}" ${sz === it.size ? "selected" : ""}>${sz}</option>`
+    ).join("");
+
+    return `
+      <div class="item-line">
+        <div class="row" style="margin-bottom:6px;">
+          <div style="flex:1;">
+            <select onchange="onPurItemBrand(${idx}, this.value)">${brandOpts}</select>
+          </div>
+          ${purDraftItems.length > 1 ? `<button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="removePurItem(${idx})">✕</button>` : ""}
+        </div>
+        <div class="${isFull ? "grid-3" : "grid-2"}">
+          <div>
+            <label class="lbl">Size</label>
+            <select onchange="purDraftItems[${idx}].size=this.value">${sizeOpts}</select>
+          </div>
+          <div>
+            <label class="lbl">Qty (Btl)</label>
+            <input type="number" min="1" value="${it.qty}" oninput="purDraftItems[${idx}].qty=Number(this.value)||0; recalcPurchaseTotals();">
+          </div>
+          ${isFull ? `
+          <div>
+            <label class="lbl">Rate / Btl (₹)</label>
+            <input type="number" min="0" step="0.01" value="${it.rate}" oninput="purDraftItems[${idx}].rate=Number(this.value)||0; recalcPurchaseTotals();">
+          </div>` : ""}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function onPurItemBrand(idx, brandId) {
+  purDraftItems[idx].brandId = brandId;
+  const b = getBrand(brandId);
+  purDraftItems[idx].size = sizesForBrand(b)[0];
+  renderPurchaseItemRows();
+}
+
+function removePurItem(idx) {
+  purDraftItems.splice(idx, 1);
+  renderPurchaseItemRows();
+  recalcPurchaseTotals();
+}
+
+function renderPurchaseTaxInputs() {
+  const wrap = document.getElementById("purTaxInputs");
+  wrap.innerHTML = state.taxColumns.map(col => {
+    const val = purDraftTaxVals[col.id] !== undefined ? purDraftTaxVals[col.id] : (col.defaultVal || 0);
+    return `
+      <div class="tax-row">
+        <div style="font-size:13px; font-weight:700;">
+          ${esc(col.name)} <span style="color:${col.sign < 0 ? "var(--green)" : "var(--muted)"};">(${col.sign < 0 ? "−" : "+"})</span>
+        </div>
+        <select onchange="toggleTaxColMode('${col.id}', this.value)" style="padding:7px;">
+          <option value="pct" ${col.mode === "pct" ? "selected" : ""}>%</option>
+          <option value="rs" ${col.mode === "rs" ? "selected" : ""}>₹</option>
+        </select>
+        <input type="number" step="0.01" value="${val}" style="padding:7px;" oninput="purDraftTaxVals['${col.id}']=Number(this.value)||0; recalcPurchaseTotals();">
+        <div style="font-size:12px; font-weight:800; text-align:right; min-width:58px;" id="taxAmt_${col.id}">₹0</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function toggleTaxColMode(colId, mode) {
+  const col = state.taxColumns.find(c => c.id === colId);
+  if (col) {
+    col.mode = mode;
+    saveState();
+    recalcPurchaseTotals();
+  }
+}
+
+function recalcPurchaseTotals() {
+  const sub = purDraftItems.reduce((acc, it) => acc + (Number(it.qty || 0) * Number(it.rate || 0)), 0);
+  let taxTotal = 0;
+  state.taxColumns.forEach(col => {
+    const val = Number(purDraftTaxVals[col.id] !== undefined ? purDraftTaxVals[col.id] : (col.defaultVal || 0));
+    const rawAmt = col.mode === "pct" ? (sub * val / 100) : val;
+    const signedAmt = rawAmt * (col.sign < 0 ? -1 : 1);
+    taxTotal += signedAmt;
+    const el = document.getElementById("taxAmt_" + col.id);
+    if (el) el.textContent = (signedAmt < 0 ? "-₹" : "₹") + Math.abs(signedAmt).toFixed(2);
+  });
+  const grand = Math.max(0, sub + taxTotal);
+  document.getElementById("purSubTotal").textContent = "₹" + sub.toFixed(2);
+  document.getElementById("purTaxTotal").textContent = (taxTotal < 0 ? "-₹" : "₹") + Math.abs(taxTotal).toFixed(2);
+  document.getElementById("purGrandTotal").textContent = "₹" + grand.toFixed(2);
+  return { sub, taxTotal, grand };
+}
+
+function savePurchaseEntry() {
+  const date = document.getElementById("purDate").value || todayISO();
+  const tpNo = document.getElementById("purTpNo").value.trim();
+  const supplier = document.getElementById("purSupplier").value.trim();
+  const billNo = document.getElementById("purBillNo").value.trim();
+
+  const validItems = purDraftItems.filter(it => it.brandId && Number(it.qty) > 0);
+  if (!validItems.length) return showToast("Add at least one item with qty > 0", "error");
+  if (purchaseMode === "FULL" && !supplier) return showToast("Enter Supplier Name for Full Purchase", "error");
+
+  const { sub, taxTotal, grand } = recalcPurchaseTotals();
+  const taxes = purchaseMode === "FULL" ? state.taxColumns.map(col => {
+    const val = Number(purDraftTaxVals[col.id] !== undefined ? purDraftTaxVals[col.id] : (col.defaultVal || 0));
+    const rawAmt = col.mode === "pct" ? (sub * val / 100) : val;
+    return { id: col.id, name: col.name, mode: col.mode, sign: col.sign, val, amt: rawAmt * (col.sign < 0 ? -1 : 1) };
+  }) : [];
+
+  const entry = {
+    id: editingPurchaseId || uid("pur"),
+    date,
+    mode: purchaseMode,
+    tpNo,
+    supplier: purchaseMode === "FULL" ? supplier : "",
+    billNo: purchaseMode === "FULL" ? billNo : "",
+    items: JSON.parse(JSON.stringify(validItems)),
+    taxes,
+    subTotal: purchaseMode === "FULL" ? sub : 0,
+    taxTotal: purchaseMode === "FULL" ? taxTotal : 0,
+    grandTotal: purchaseMode === "FULL" ? grand : 0,
+    ts: Date.now()
+  };
+
+  if (editingPurchaseId) {
+    const idx = state.purchases.findIndex(p => p.id === editingPurchaseId);
+    if (idx >= 0) state.purchases[idx] = entry;
+  } else {
+    state.purchases.push(entry);
+  }
+
+  saveState();
+  resetPurchaseForm();
+  renderPurchaseTab();
+  showToast(tpNo ? `Saved & added T.P. ${tpNo} to Excise Report!` : "Purchase saved to Excise Report!", "success");
+}
+
+function resetPurchaseForm() {
+  editingPurchaseId = null;
+  document.getElementById("purFormTitle").textContent = "Add Purchase / T.P. Entry";
+  document.getElementById("purCancelEditBtn").style.display = "none";
+  document.getElementById("purTpNo").value = "";
+  document.getElementById("purSupplier").value = "";
+  document.getElementById("purBillNo").value = "";
+  purDraftItems = [];
+  purDraftTaxVals = {};
+  addPurchaseItemRow(false);
+  renderPurchaseItemRows();
+  renderPurchaseTaxInputs();
+  recalcPurchaseTotals();
+}
+
+function editPurchase(id) {
+  const p = state.purchases.find(x => x.id === id);
+  if (!p) return;
+  editingPurchaseId = id;
+  document.getElementById("purFormTitle").textContent = "Edit Purchase / T.P. Entry";
+  document.getElementById("purCancelEditBtn").style.display = "inline-flex";
+  setPurchaseMode(p.mode || "FULL");
+  document.getElementById("purDate").value = p.date;
+  document.getElementById("purTpNo").value = p.tpNo || "";
+  document.getElementById("purSupplier").value = p.supplier || "";
+  document.getElementById("purBillNo").value = p.billNo || "";
+  purDraftItems = JSON.parse(JSON.stringify(p.items || []));
+  purDraftTaxVals = {};
+  (p.taxes || []).forEach(t => { purDraftTaxVals[t.id] = t.val; });
+  renderPurchaseItemRows();
+  renderPurchaseTaxInputs();
+  recalcPurchaseTotals();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function deletePurchase(id) {
+  if (!confirm("Delete this Purchase / T.P. entry?")) return;
+  state.purchases = state.purchases.filter(p => p.id !== id);
+  saveState();
+  renderPurchaseTab();
+  showToast("Entry deleted");
+}
+
+function renderPurchaseHistory() {
+  const wrap = document.getElementById("purHistoryList");
+  if (!state.purchases.length) {
+    wrap.innerHTML = `<div style="font-size:13px; color:var(--muted);">No purchase or T.P. entries yet.</div>`;
+    return;
+  }
+  wrap.innerHTML = state.purchases.slice().reverse().map(p => {
+    const itemsStr = (p.items || []).map(it => {
+      const b = getBrand(it.brandId);
+      return `${esc(b ? b.name : "Brand")} (${it.size} × ${it.qty})`;
+    }).join(", ");
+    return `
+      <div class="item-line">
+        <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+          <div>
+            <strong>${p.date}</strong>
+            ${p.tpNo ? `<span class="s-badge has-stock" style="margin-left:4px;">T.P: ${esc(p.tpNo)}</span>` : ""}
+            ${p.mode === "TP_ONLY" ? `<span class="s-badge" style="margin-left:4px;">T.P. Only</span>` : ""}
+          </div>
+          ${p.mode === "FULL" ? `<strong style="color:var(--navy);">₹${Number(p.grandTotal || 0).toFixed(2)}</strong>` : ""}
+        </div>
+        ${p.supplier ? `<div style="font-size:12px; font-weight:700; color:var(--blue);">${esc(p.supplier)} ${p.billNo ? "• Bill: " + esc(p.billNo) : ""}</div>` : ""}
+        <div style="font-size:12px; color:var(--muted); margin:4px 0 8px;">${itemsStr}</div>
+        <div class="row">
+          <button class="btn btn-outline btn-sm" onclick="editPurchase('${p.id}')">Edit</button>
+          <button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="deletePurchase('${p.id}')">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// Tax Columns Manager
+function openTaxColsModal() {
+  renderTaxColsManager();
+  document.getElementById("taxColsModal").classList.add("open");
+}
+function closeTaxColsModal() {
+  document.getElementById("taxColsModal").classList.remove("open");
+  renderPurchaseTaxInputs();
+  recalcPurchaseTotals();
+}
+function renderTaxColsManager() {
+  document.getElementById("taxColsManagerList").innerHTML = state.taxColumns.map((c, idx) => `
+    <div class="row" style="justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line);">
+      <div style="flex:1;">
+        <input type="text" value="${esc(c.name)}" style="padding:6px 8px; font-size:13px;" onchange="state.taxColumns[${idx}].name=this.value; saveState();">
+      </div>
+      <span class="s-badge">${c.mode === "pct" ? "%" : "₹"} (${c.sign < 0 ? "−" : "+"})</span>
+      <button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="deleteTaxCol(${idx})">Delete</button>
+    </div>
+  `).join("");
+}
+function addCustomTaxCol() {
+  const name = document.getElementById("newColName").value.trim();
+  if (!name) return showToast("Enter column name", "error");
+  state.taxColumns.push({
+    id: uid("col"),
+    name,
+    mode: document.getElementById("newColMode").value,
+    sign: Number(document.getElementById("newColSign").value),
+    defaultVal: 0
+  });
+  document.getElementById("newColName").value = "";
+  saveState();
+  renderTaxColsManager();
+  showToast("Column added", "success");
+}
+function deleteTaxCol(idx) {
+  state.taxColumns.splice(idx, 1);
+  saveState();
+  renderTaxColsManager();
+}
+
+// ==================== 3. SUPPLIERS TAB ====================
+function updateSupplierDatalist() {
+  const names = new Set();
+  state.purchases.forEach(p => { if (p.supplier) names.add(p.supplier.trim()); });
+  state.payments.forEach(p => { if (p.supplier) names.add(p.supplier.trim()); });
+  document.getElementById("supplierDatalist").innerHTML = Array.from(names).sort()
+    .map(n => `<option value="${esc(n)}">`).join("");
+}
+
+function renderSuppliersTab() {
+  updateSupplierDatalist();
+  const map = {};
+  let totalPur = 0, totalPaid = 0;
+
+  state.purchases.forEach(p => {
+    if (p.mode !== "FULL" || !p.supplier) return;
+    const s = p.supplier.trim();
+    if (!map[s]) map[s] = { pur: 0, paid: 0 };
+    map[s].pur += Number(p.grandTotal || 0);
+    totalPur += Number(p.grandTotal || 0);
+  });
+
+  state.payments.forEach(pm => {
+    const s = (pm.supplier || "").trim();
+    if (!s) return;
+    if (!map[s]) map[s] = { pur: 0, paid: 0 };
+    map[s].paid += Number(pm.amount || 0);
+    totalPaid += Number(pm.amount || 0);
+  });
+
+  const totalOut = totalPur - totalPaid;
+  document.getElementById("supTotalOut").textContent = "₹" + totalOut.toFixed(2);
+  document.getElementById("supTotalPur").textContent = "₹" + totalPur.toFixed(2);
+  document.getElementById("supTotalPaid").textContent = "₹" + totalPaid.toFixed(2);
+
+  const balWrap = document.getElementById("supplierBalancesList");
+  const suppliers = Object.keys(map).sort();
+  if (!suppliers.length) {
+    balWrap.innerHTML = `<div style="font-size:13px; color:var(--muted);">No supplier records yet. Add a Full Purchase to start tracking.</div>`;
+  } else {
+    balWrap.innerHTML = suppliers.map(name => {
+      const d = map[name];
+      const out = d.pur - d.paid;
+      return `
+        <div class="log-row">
+          <div>
+            <strong>${esc(name)}</strong>
+            <div style="font-size:11px; color:var(--muted);">Purchased: ₹${d.pur.toFixed(2)} • Paid: ₹${d.paid.toFixed(2)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-weight:900; color:${out > 0 ? "var(--red)" : "var(--green)"};">₹${out.toFixed(2)}</div>
+            <div style="font-size:10px; color:var(--muted);">${out > 0 ? "Outstanding" : "Settled"}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  const payWrap = document.getElementById("supplierPaymentsList");
+  if (!state.payments.length) {
+    payWrap.innerHTML = `<div style="font-size:13px; color:var(--muted);">No payments recorded yet.</div>`;
+  } else {
+    payWrap.innerHTML = state.payments.slice().reverse().map(pm => `
+      <div class="log-row">
+        <div>
+          <strong>${esc(pm.supplier)}</strong>
+          <div style="font-size:11px; color:var(--muted);">${pm.date}${pm.note ? " • " + esc(pm.note) : ""}</div>
+        </div>
+        <div class="row">
+          <strong style="color:var(--green);">₹${Number(pm.amount).toFixed(2)}</strong>
+          <button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="deletePayment('${pm.id}')">✕</button>
+        </div>
+      </div>
+    `).join("");
+  }
+}
+
+function saveSupplierPayment() {
+  const supplier = document.getElementById("paySupplier").value.trim();
+  const date = document.getElementById("payDate").value || todayISO();
+  const amount = Number(document.getElementById("payAmount").value);
+  const note = document.getElementById("payNote").value.trim();
+
+  if (!supplier) return showToast("Enter Supplier Name", "error");
+  if (!amount || amount <= 0) return showToast("Enter valid payment amount", "error");
+
+  state.payments.push({ id: uid("pay"), date, supplier, amount, note, ts: Date.now() });
+  saveState();
+  document.getElementById("payAmount").value = "";
+  document.getElementById("payNote").value = "";
+  renderSuppliersTab();
+  showToast("Payment recorded!", "success");
+}
+
+function deletePayment(id) {
+  if (!confirm("Delete this payment?")) return;
+  state.payments = state.payments.filter(p => p.id !== id);
+  saveState();
+  renderSuppliersTab();
+  showToast("Payment deleted");
+}
+
+// ==================== 4. EXCISE REPORT TAB ====================
+function nz(val) {
+  return val && val !== 0 ? val : "";
+}
+
+function brandHasAnyActivity(info, sizes) {
+  if (!info) return false;
+  if (info.tpNo && info.tpNo.trim()) return true;
+  for (const sz of sizes) {
+    if ((info.opening[sz] || 0) !== 0 || (info.receipt[sz] || 0) !== 0 ||
+        (info.sales[sz] || 0) !== 0 || (info.closing[sz] || 0) !== 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function renderExciseReport() {
+  const date = document.getElementById("reportDate").value || todayISO();
+  const type = document.getElementById("reportType").value;
+  const reg = computeRegisterForDate(date);
+  const s = state.shop;
+  const fmtDate = formatExciseDate(date);
+
+  const isWine = type === "WINE";
+  const sizes = isWine ? WINE_SIZES : BEER_SIZES;
+  const colCount = sizes.length;
+  const typeLabel = isWine ? "WINE" : "BEER";
+
+  const makeHeader = () => `
+    <div class="ex-top">${isWine ? "BEER A" : "BEER-A"}</div>
+    <div class="ex-meta">
+      <div>
+        NAME OF LICENSEE:- ${esc(s.licensee)}<br>
+        ADDRESS:- ${esc(s.address)}
+      </div>
+      <div style="text-align:right;">
+        DATE:- ${fmtDate}<br>
+        LIC NO:- ${esc(s.licNo)}<br>
+        FIRM NAME:- ${esc(s.firmName)}
+      </div>
+    </div>
+    <table class="ex-tbl">
+      <thead>
+        <tr>
+          <th rowspan="3" style="min-width:130px;">NAME OF BRAND</th>
+          <th rowspan="3" style="min-width:65px;">T.P. NO</th>
+          <th colspan="${colCount}">OPENING BALANCE</th>
+          <th colspan="${colCount}">RECEIPT</th>
+          <th colspan="${colCount}">SALES</th>
+          <th colspan="${colCount}">CLOSING BALANCE</th>
+        </tr>
+        <tr>
+          <th colspan="${colCount}">${typeLabel}</th>
+          <th colspan="${colCount}">${typeLabel}</th>
+          <th colspan="${colCount}">${typeLabel}</th>
+          <th colspan="${colCount}">${typeLabel}</th>
+        </tr>
+        <tr>
+          ${sizes.map(z => `<th>${z}</th>`).join("")}
+          ${sizes.map(z => `<th>${z}</th>`).join("")}
+          ${sizes.map(z => `<th>${z}</th>`).join("")}
+          ${sizes.map(z => `<th>${z}</th>`).join("")}
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  function sumBuckets(list) {
+    const t = { opening: {}, receipt: {}, sales: {}, closing: {} };
+    sizes.forEach(z => { t.opening[z] = 0; t.receipt[z] = 0; t.sales[z] = 0; t.closing[z] = 0; });
+    list.forEach(b => {
+      const info = reg[b.id];
+      if (!info) return;
+      sizes.forEach(z => {
+        t.opening[z] += info.opening[z] || 0;
+        t.receipt[z] += info.receipt[z] || 0;
+        t.sales[z] += info.sales[z] || 0;
+        t.closing[z] += info.closing[z] || 0;
+      });
+    });
+    return t;
+  }
+
+  function renderBrandRow(b) {
+    const info = reg[b.id];
+    return `
+      <tr>
+        <td class="bname">${esc(b.name)}</td>
+        <td class="tpcol">${esc(info.tpNo || "")}</td>
+        ${sizes.map(z => `<td>${nz(info.opening[z])}</td>`).join("")}
+        ${sizes.map(z => `<td>${nz(info.receipt[z])}</td>`).join("")}
+        ${sizes.map(z => `<td>${nz(info.sales[z])}</td>`).join("")}
+        ${sizes.map(z => `<td>${nz(info.closing[z])}</td>`).join("")}
+      </tr>
+    `;
+  }
+
+  function renderTotalRow(label, totals, cls) {
+    return `
+      <tr class="${cls}">
+        <td class="bname">${label}</td>
+        <td></td>
+        ${sizes.map(z => `<td>${nz(totals.opening[z])}</td>`).join("")}
+        ${sizes.map(z => `<td>${nz(totals.receipt[z])}</td>`).join("")}
+        ${sizes.map(z => `<td>${nz(totals.sales[z])}</td>`).join("")}
+        ${sizes.map(z => `<td>${nz(totals.closing[z])}</td>`).join("")}
+      </tr>
+    `;
+  }
+
+  let rowsHtml = "";
+  let hiddenCount = 0;
+
+  if (!isWine) {
+    const strongAll = state.brands.filter(b => b.category === "STRONG");
+    const mildAll = state.brands.filter(b => b.category === "MILD");
+    const strongVis = strongAll.filter(b => brandHasAnyActivity(reg[b.id], sizes));
+    const mildVis = mildAll.filter(b => brandHasAnyActivity(reg[b.id], sizes));
+    hiddenCount = (strongAll.length - strongVis.length) + (mildAll.length - mildVis.length);
+
+    strongVis.forEach(b => rowsHtml += renderBrandRow(b));
+    if (strongVis.length) rowsHtml += renderTotalRow("TOTAL", sumBuckets(strongVis), "total-row");
+
+    mildVis.forEach(b => rowsHtml += renderBrandRow(b));
+    if (mildVis.length) rowsHtml += renderTotalRow("TOTAL", sumBuckets(mildVis), "total-row");
+
+    const allVis = [...strongVis, ...mildVis];
+    if (allVis.length) {
+      rowsHtml += renderTotalRow("GRAND TOTAL", sumBuckets(allVis), "grand-row");
+    } else {
+      rowsHtml += `<tr><td colspan="${2 + colCount * 4}" style="padding:18px; color:#64748b;">No stock or activity on ${fmtDate}. Tap "Edit Opening Stock" to enter your opening balance.</td></tr>`;
+    }
+  } else {
+    const wineAll = state.brands.filter(b => b.category === "WINE");
+    const wineVis = wineAll.filter(b => brandHasAnyActivity(reg[b.id], sizes));
+    hiddenCount = wineAll.length - wineVis.length;
+
+    wineVis.forEach(b => rowsHtml += renderBrandRow(b));
+    if (wineVis.length) {
+      rowsHtml += renderTotalRow("TOTAL", sumBuckets(wineVis), "grand-row");
+    } else {
+      rowsHtml += `<tr><td colspan="${2 + colCount * 4}" style="padding:18px; color:#64748b;">No wine stock or activity on ${fmtDate}. Tap "Edit Opening Stock" to enter your opening balance.</td></tr>`;
+    }
+  }
+
+  const infoBanner = document.getElementById("reportHiddenInfo");
+  if (hiddenCount > 0) {
+    infoBanner.style.display = "block";
+    infoBanner.textContent = `${hiddenCount} brand(s) with 0 stock & 0 activity are hidden from this report. Tap "Edit Opening Stock" to view or add stock to any brand.`;
+  } else {
+    infoBanner.style.display = "none";
+  }
+
+  document.getElementById("exciseSheetContainer").innerHTML = `
+    <div class="excise-sheet ${isWine ? "wine-sheet" : ""}">
+      ${makeHeader()}
+      ${rowsHtml}
+      </tbody></table>
+    </div>
+  `;
+}
+
+// Opening Stock Editor
+let openingDraft = {};
+function openOpeningModal() {
+  const date = document.getElementById("reportDate").value || todayISO();
+  const reg = computeRegisterForDate(date);
+  openingDraft = {};
+  state.brands.forEach(b => {
+    openingDraft[b.id] = {};
+    sizesForBrand(b).forEach(sz => {
+      openingDraft[b.id][sz] = reg[b.id] ? (reg[b.id].opening[sz] || 0) : 0;
+    });
+  });
+  document.getElementById("openingModalSub").textContent = `Register Date: ${formatExciseDate(date)} (${document.getElementById("reportType").value})`;
+  document.getElementById("openingSearch").value = "";
+  renderOpeningModalRows();
+  document.getElementById("openingModal").classList.add("open");
+}
+
+function renderOpeningModalRows() {
+  const type = document.getElementById("reportType").value;
+  const q = (document.getElementById("openingSearch").value || "").trim().toLowerCase();
+  const list = state.brands.filter(b =>
+    (type === "WINE" ? b.category === "WINE" : b.category !== "WINE") &&
+    (!q || b.name.toLowerCase().includes(q))
+  );
+  const sizes = type === "WINE" ? WINE_SIZES : BEER_SIZES;
+
+  document.getElementById("openingModalRows").innerHTML = list.map(b => `
+    <div class="item-line">
+      <div style="font-weight:800; font-size:13px; margin-bottom:6px;">${esc(b.name)} <span style="color:var(--muted); font-weight:600;">(${b.category})</span></div>
+      <div style="display:grid; grid-template-columns:repeat(${type === "WINE" ? 4 : 3}, 1fr); gap:6px;">
+        ${sizes.map(sz => `
+          <div>
+            <label class="lbl" style="font-size:10px;">${sz}</label>
+            <input type="number" min="0" style="padding:7px;" value="${openingDraft[b.id][sz] || 0}"
+              oninput="openingDraft['${b.id}']['${sz}']=Math.max(0, parseInt(this.value,10)||0)">
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `).join("");
+}
+
+function saveOpeningStock() {
+  const date = document.getElementById("reportDate").value || todayISO();
+  const type = document.getElementById("reportType").value;
+  if (!state.openingOverrides[date]) state.openingOverrides[date] = {};
+
+  state.brands.forEach(b => {
+    const match = type === "WINE" ? b.category === "WINE" : b.category !== "WINE";
+    if (!match) return;
+    state.openingOverrides[date][b.id] = { ...openingDraft[b.id] };
+  });
+
+  saveState();
+  closeOpeningModal();
+  renderExciseReport();
+  renderSaleTab();
+  showToast("Opening stock saved!", "success");
+}
+
+function closeOpeningModal() {
+  document.getElementById("openingModal").classList.remove("open");
+}
+
+// ==================== 5. SETTINGS TAB ====================
+function renderSettingsTab() {
+  document.getElementById("cfgSyncId").value = syncId;
+  document.getElementById("cfgFirmName").value = state.shop.firmName || "";
+  document.getElementById("cfgLicensee").value = state.shop.licensee || "";
+  document.getElementById("cfgLicNo").value = state.shop.licNo || "";
+  document.getElementById("cfgAddress").value = state.shop.address || "";
+
+  document.getElementById("manageBrandsList").innerHTML = state.brands.map((b, idx) => `
+    <div class="log-row">
+      <div>
+        <strong>${esc(b.name)}</strong>
+        <span class="s-badge" style="margin-left:4px;">${b.category}</span>
+      </div>
+      <div class="row" style="gap:4px;">
+        <button class="btn btn-outline btn-sm" onclick="moveBrand(${idx}, -1)">↑</button>
+        <button class="btn btn-outline btn-sm" onclick="moveBrand(${idx}, 1)">↓</button>
+        <button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="deleteBrand(${idx})">✕</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function saveShopDetails() {
+  state.shop.firmName = document.getElementById("cfgFirmName").value.trim() || "ROYAL BEER SHOPEE";
+  state.shop.licensee = document.getElementById("cfgLicensee").value.trim();
+  state.shop.licNo = document.getElementById("cfgLicNo").value.trim();
+  state.shop.address = document.getElementById("cfgAddress").value.trim();
+  saveState();
+  updateHeader();
+  showToast("Shop details saved!", "success");
+}
+
+function updateHeader() {
+  document.getElementById("hdrShopName").textContent = state.shop.firmName || "ROYAL BEER SHOPEE";
+  document.getElementById("hdrShopSub").textContent = `LIC NO: ${state.shop.licNo || ""} • Excise Register`;
+}
+
+function addNewBrand() {
+  const name = document.getElementById("newBrandName").value.trim().toUpperCase();
+  const category = document.getElementById("newBrandCat").value;
+  if (!name) return showToast("Enter brand name", "error");
+  state.brands.push({ id: uid("br"), name, category });
+  document.getElementById("newBrandName").value = "";
+  saveState();
+  renderSettingsTab();
+  showToast(`Added ${name}`, "success");
+}
+
+function moveBrand(idx, dir) {
+  const ni = idx + dir;
+  if (ni < 0 || ni >= state.brands.length) return;
+  const tmp = state.brands[idx];
+  state.brands[idx] = state.brands[ni];
+  state.brands[ni] = tmp;
+  saveState();
+  renderSettingsTab();
+}
+
+function deleteBrand(idx) {
+  if (!confirm(`Delete ${state.brands[idx].name}?`)) return;
+  state.brands.splice(idx, 1);
+  saveState();
+  renderSettingsTab();
+}
+
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `royal_beer_shopee_backup_${todayISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importBackup(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      state = { ...getDefaultState(), ...parsed };
+      saveState();
+      renderAll();
+      showToast("Backup restored!", "success");
+    } catch (err) {
+      showToast("Invalid backup file", "error");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function renderAll() {
+  updateHeader();
+  renderSaleTab();
+  renderPurchaseTab();
+  renderSuppliersTab();
+  renderExciseReport();
+  renderSettingsTab();
+}
+
+// ==================== INIT ====================
+document.addEventListener("DOMContentLoaded", () => {
+  loadLocalState();
+  const today = todayISO();
+  document.getElementById("saleDate").value = today;
+  document.getElementById("purDate").value = today;
+  document.getElementById("payDate").value = today;
+  document.getElementById("reportDate").value = today;
+  renderAll();
+  initFirebase();
+});
+</script>
+</body>
+</html>
