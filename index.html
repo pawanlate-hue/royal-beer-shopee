@@ -132,16 +132,15 @@
     background: linear-gradient(145deg, #16161c 0%, #1d1215 100%);
     border: 1.2px solid rgba(239, 68, 68, 0.35);
     border-radius: 14px;
-    padding: 12px 12px; margin-bottom: 9px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 11px 12px; margin-bottom: 9px;
+    display: flex; align-items: center; gap: 11px;
     cursor: pointer;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 12px rgba(239, 68, 68, 0.05);
     transition: border-color 0.15s, transform 0.08s;
   }
   .brand-item:active { transform: scale(0.985); border-color: #ef4444; box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
-  .brand-left { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
   .brand-thumb {
-    width: 48px; height: 48px; border-radius: 10px; flex-shrink: 0;
+    width: 46px; height: 46px; border-radius: 10px; flex-shrink: 0;
     background: radial-gradient(circle at 30% 30%, #2a1216, #0d0d10);
     border: 1px solid rgba(239, 68, 68, 0.45);
     display: flex; align-items: center; justify-content: center;
@@ -149,9 +148,12 @@
   }
   .brand-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .brand-thumb svg { width: 32px; height: 32px; display: block; }
-  .brand-name { font-weight: 800; font-size: 14px; color: #ffffff; letter-spacing: 0.3px; }
-  .brand-cat { font-size: 11px; color: #d4d4d8; font-weight: 600; margin-top: 2px; }
-  .stock-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  .brand-content { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+  .brand-name {
+    font-weight: 800; font-size: 12.5px; color: #ffffff; letter-spacing: 0.25px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;
+  }
+  .stock-badges { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-start; }
   .s-badge {
     font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
     background: #1f1f26; color: #e4e4e7; border: 1px solid #3f3f46;
@@ -1438,14 +1440,11 @@ function renderSaleBrandList() {
 
       html += `
         <div class="brand-item" onclick="openSaleModal('${b.id}')">
-          <div class="brand-left">
-            <div class="brand-thumb">${getBrandThumbHtml(b)}</div>
-            <div style="min-width:0;">
-              <div class="brand-name">${esc(b.name)}</div>
-              
-            </div>
+          <div class="brand-thumb">${getBrandThumbHtml(b)}</div>
+          <div class="brand-content">
+            <div class="brand-name">${esc(b.name)}</div>
+            <div class="stock-badges">${badges}</div>
           </div>
-          <div class="stock-badges">${badges}</div>
         </div>
       `;
     });
