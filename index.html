@@ -286,9 +286,68 @@
     table.ex-tbl { font-size: 9px; }
     table.ex-tbl th, table.ex-tbl td { padding: 2.5px 2px; }
   }
+
+  /* Password Lock Screen */
+  .lock-screen {
+    position: fixed; inset: 0; z-index: 9999;
+    background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .lock-screen.hidden { display: none; }
+  .lock-card {
+    width: 100%; max-width: 360px;
+    background: #ffffff; border-radius: 20px; padding: 24px 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.45); text-align: center;
+  }
+  .lock-logo {
+    width: 64px; height: 64px; border-radius: 16px;
+    background: #f59e0b; color: #0f172a;
+    font-weight: 900; font-size: 26px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 12px; box-shadow: 0 6px 18px rgba(245,158,11,0.35);
+  }
+  .lock-input-wrap { position: relative; margin: 14px 0 10px; }
+  .lock-input-wrap input {
+    padding-right: 54px; text-align: center;
+    font-size: 18px; font-weight: 800; letter-spacing: 2px;
+  }
+  .toggle-eye {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    border: none; background: #f1f5f9; color: #334155;
+    font-size: 11px; font-weight: 800; padding: 5px 8px; border-radius: 7px; cursor: pointer;
+  }
+  .lock-remember {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 14px; cursor: pointer;
+  }
+
 </style>
 </head>
 <body>
+
+<!-- ==================== PASSWORD LOCK SCREEN ==================== -->
+<div id="lockScreen" class="lock-screen no-print">
+  <div class="lock-card">
+    <div class="lock-logo">RB</div>
+    <div style="font-size:18px; font-weight:900; color:#0f172a;">ROYAL BEER SHOPEE</div>
+    <div style="font-size:12px; color:#64748b; font-weight:600; margin-top:3px;">Enter password to unlock app</div>
+    <div class="lock-input-wrap">
+      <input type="password" id="lockPassInput" placeholder="Enter Password" autocomplete="off"
+        onkeydown="if(event.key==='Enter') unlockApp()">
+      <button type="button" class="toggle-eye" onclick="toggleLockEye()">Show</button>
+    </div>
+    <div id="lockErr" class="err-banner" style="margin-bottom:10px;"></div>
+    <label class="lock-remember">
+      <input type="checkbox" id="lockRememberChk" checked>
+      Keep unlocked on this phone
+    </label>
+    <button class="btn btn-primary btn-block" style="padding:12px; font-size:15px;" onclick="unlockApp()">
+      🔒 Unlock App
+    </button>
+  </div>
+</div>
+
 
 <div class="topbar no-print">
   <div class="brand-head">
@@ -507,6 +566,29 @@
 
   <!-- ==================== 5. SETTINGS TAB ==================== -->
   <section id="tab-settings" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span>🔒 App Password Lock</span>
+        <span class="s-badge has-stock" id="secStatusBadge">Enabled</span>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">
+        Protects your shop data. Changing the password syncs to Firebase and automatically locks out other devices using the old password.
+      </p>
+      <div class="row" style="margin-bottom:8px;">
+        <div style="flex:1;">
+          <label class="lbl">New Password / PIN</label>
+          <input type="text" id="cfgNewPass" placeholder="Enter new password (e.g. 4829)">
+        </div>
+        <div style="padding-top:18px;">
+          <button class="btn btn-amber" onclick="updateAppPassword()">Save Password</button>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="lockAppNow()">🔒 Lock App Now</button>
+        <button class="btn btn-outline btn-sm" style="flex:1;" id="toggleSecBtn" onclick="togglePasswordLock()">Disable Lock</button>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title">
         <span>Cloud Sync (2-Phone Live Data)</span>
@@ -772,6 +854,10 @@ const DEFAULT_TAX_COLS = [
 function getDefaultState() {
   return {
     updatedAt: 0,
+    security: {
+      enabled: true,
+      password: "1234"
+    },
     shop: {
       firmName: "ROYAL BEER SHOPEE",
       licensee: "RAJENDRA ARJUN LATE",
@@ -857,6 +943,7 @@ function loadLocalState() {
       state = {
         ...def,
         ...parsed,
+        security: { ...def.security, ...(parsed.security || {}) },
         shop: { ...def.shop, ...(parsed.shop || {}) },
         brands: Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : def.brands,
         taxColumns: Array.isArray(parsed.taxColumns) && parsed.taxColumns.length ? parsed.taxColumns : def.taxColumns,
@@ -949,7 +1036,8 @@ function connectSyncListener() {
               state = {
                 ...def,
                 ...parsed,
-                shop: { ...def.shop, ...(parsed.shop || {}) },
+                security: { ...def.security, ...(parsed.security || {}) },
+        shop: { ...def.shop, ...(parsed.shop || {}) },
                 brands: Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : def.brands,
                 taxColumns: Array.isArray(parsed.taxColumns) && parsed.taxColumns.length ? parsed.taxColumns : def.taxColumns
               };
@@ -1993,6 +2081,14 @@ function closeOpeningModal() {
 
 // ==================== 5. SETTINGS TAB ====================
 function renderSettingsTab() {
+  const sec = getAppSecurity();
+  const sb = document.getElementById("secStatusBadge");
+  const tb = document.getElementById("toggleSecBtn");
+  if (sb) {
+    sb.textContent = sec.enabled ? "Enabled" : "Disabled";
+    sb.className = "s-badge " + (sec.enabled ? "has-stock" : "zero-stock");
+  }
+  if (tb) tb.textContent = sec.enabled ? "Disable Lock" : "Enable Lock";
   document.getElementById("cfgSyncId").value = syncId;
   document.getElementById("cfgFirmName").value = state.shop.firmName || "";
   document.getElementById("cfgLicensee").value = state.shop.licensee || "";
@@ -2086,12 +2182,114 @@ function importBackup(e) {
 }
 
 function renderAll() {
+  checkLockScreen();
   updateHeader();
   renderSaleTab();
   renderPurchaseTab();
   renderSuppliersTab();
   renderExciseReport();
   renderSettingsTab();
+}
+
+
+// ==================== PASSWORD LOCK SECURITY ====================
+const LOCK_SAVED_KEY = "royal_beer_shopee_unlocked_pass";
+let sessionUnlocked = false;
+
+function getAppSecurity() {
+  if (!state.security) state.security = { enabled: true, password: "1234" };
+  return state.security;
+}
+
+function checkLockScreen() {
+  const sec = getAppSecurity();
+  const screen = document.getElementById("lockScreen");
+  if (!screen) return;
+  if (!sec.enabled) {
+    screen.classList.add("hidden");
+    return;
+  }
+  const saved = localStorage.getItem(LOCK_SAVED_KEY);
+  if (sessionUnlocked && saved === sec.password) {
+    screen.classList.add("hidden");
+    return;
+  }
+  if (saved && saved === sec.password) {
+    sessionUnlocked = true;
+    screen.classList.add("hidden");
+    return;
+  }
+  sessionUnlocked = false;
+  screen.classList.remove("hidden");
+}
+
+function toggleLockEye() {
+  const inp = document.getElementById("lockPassInput");
+  const btn = document.querySelector(".toggle-eye");
+  if (inp.type === "password") {
+    inp.type = "text";
+    btn.textContent = "Hide";
+  } else {
+    inp.type = "password";
+    btn.textContent = "Show";
+  }
+}
+
+function unlockApp() {
+  const sec = getAppSecurity();
+  const inp = document.getElementById("lockPassInput");
+  const err = document.getElementById("lockErr");
+  const val = (inp.value || "").trim();
+  if (val === String(sec.password)) {
+    sessionUnlocked = true;
+    if (document.getElementById("lockRememberChk").checked) {
+      localStorage.setItem(LOCK_SAVED_KEY, String(sec.password));
+    } else {
+      localStorage.removeItem(LOCK_SAVED_KEY);
+    }
+    inp.value = "";
+    err.classList.remove("show");
+    document.getElementById("lockScreen").classList.add("hidden");
+    showToast("App unlocked", "success");
+  } else {
+    err.textContent = "Incorrect password. Try again.";
+    err.classList.add("show");
+  }
+}
+
+function updateAppPassword() {
+  const inp = document.getElementById("cfgNewPass");
+  const np = (inp.value || "").trim();
+  if (np.length < 4) return showToast("Password must be at least 4 characters", "error");
+  const sec = getAppSecurity();
+  sec.password = np;
+  sec.enabled = true;
+  localStorage.setItem(LOCK_SAVED_KEY, np);
+  sessionUnlocked = true;
+  inp.value = "";
+  saveState();
+  renderSettingsTab();
+  showToast("Password updated & synced!", "success");
+}
+
+function lockAppNow() {
+  sessionUnlocked = false;
+  localStorage.removeItem(LOCK_SAVED_KEY);
+  checkLockScreen();
+  showToast("App locked");
+}
+
+function togglePasswordLock() {
+  const sec = getAppSecurity();
+  sec.enabled = !sec.enabled;
+  if (sec.enabled) {
+    localStorage.setItem(LOCK_SAVED_KEY, String(sec.password));
+    sessionUnlocked = true;
+  }
+  saveState();
+  renderSettingsTab();
+  checkLockScreen();
+  showToast(sec.enabled ? "Password lock enabled" : "Password lock disabled");
 }
 
 // ==================== INIT ====================
