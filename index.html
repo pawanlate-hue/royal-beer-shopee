@@ -908,13 +908,13 @@
   <div class="modal-sheet" style="max-width:560px;">
     <div class="modal-hdr">
       <div>
-        <div class="modal-title" id="ratesModalTitle">Edit Sale Rates</div>
-        <div style="font-size:12px; color:var(--muted);">Set default selling price (₹/Btl) per size</div>
+        <div class="modal-title" id="ratesModalTitle">Edit Rates</div>
+        <div style="font-size:12px; color:var(--muted);">Set Purchase Rate &amp; Sale Rate (₹/Btl) per size for accurate profit</div>
       </div>
       <button class="close-btn" onclick="closeRatesModal()">×</button>
     </div>
     <div id="ratesModalBody" style="max-height:55vh; overflow-y:auto;"></div>
-    <button class="btn btn-green btn-block" style="margin-top:10px;" onclick="saveBrandRates()">Save Sale Rates</button>
+    <button class="btn btn-green btn-block" style="margin-top:10px;" onclick="saveBrandRates()">Save Rates</button>
   </div>
 </div>
 
@@ -1034,6 +1034,7 @@ function getDefaultState() {
     brands: JSON.parse(JSON.stringify(DEFAULT_BRANDS)),
     taxColumns: JSON.parse(JSON.stringify(DEFAULT_TAX_COLS)),
     saleRates: {},        // { brandId: { size: rate } }
+    purchaseRates: {},    // { brandId: { size: rate } }
     openingOverrides: {}, // { "YYYY-MM-DD": { brandId: { size: qty } } }
     sales: [],            // [{ id, date, brandId, size, qty, ts }]
     purchases: [],        // [{ id, date, mode, tpNo, supplier, billNo, items:[{brandId,size,qty,rate}], taxes:[{id,name,mode,sign,val,amt}], subTotal, taxTotal, grandTotal, ts }]
@@ -1116,6 +1117,7 @@ function loadLocalState() {
         brands: (Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : def.brands).map(({photo, ...rest}) => rest),
         taxColumns: Array.isArray(parsed.taxColumns) && parsed.taxColumns.length ? parsed.taxColumns : def.taxColumns,
         saleRates: parsed.saleRates || {},
+        purchaseRates: parsed.purchaseRates || {},
         openingOverrides: parsed.openingOverrides || {},
         sales: Array.isArray(parsed.sales) ? parsed.sales : [],
         purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
@@ -1392,6 +1394,9 @@ function getSaleRate(brandId, size) {
 }
 
 function getLatestPurchaseRate(brandId, size) {
+  if (state.purchaseRates && state.purchaseRates[brandId] && Number(state.purchaseRates[brandId][size]) > 0) {
+    return Number(state.purchaseRates[brandId][size]);
+  }
   // Search purchases newest first for a FULL purchase with rate > 0
   const list = state.purchases.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "") || ((b.ts || 0) - (a.ts || 0)));
   for (const p of list) {
@@ -1524,23 +1529,49 @@ function openRatesModal(brandId) {
   const b = getBrand(brandId);
   if (!b) return;
   activeRatesBrandId = brandId;
-  document.getElementById("ratesModalTitle").textContent = `Sale Rates — ${b.name}`;
+  document.getElementById("ratesModalTitle").textContent = `Rates — ${b.name}`;
   const sizes = sizesForBrand(b);
   document.getElementById("ratesModalBody").innerHTML = sizes.map(sz => {
-    const r = getSaleRate(brandId, sz);
+    const sr = getSaleRate(brandId, sz);
     const pr = getLatestPurchaseRate(brandId, sz);
+    const prof = (sr > 0 && pr > 0) ? (sr - pr) : 0;
     return `
       <div class="item-line">
-        <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:6px;">
           <strong>${sz}</strong>
-          <span style="font-size:11px; color:var(--muted);">Last Purchase: ${pr > 0 ? '₹' + pr.toFixed(2) : 'Not set'}</span>
+          <span id="rateProfPreview_${sz}" style="font-size:11px; font-weight:800; color:${prof >= 0 ? '#fde047' : '#f87171'};">
+            ${sr > 0 && pr > 0 ? 'Profit: ₹' + prof.toFixed(2) + '/Btl' : 'Set both rates for profit'}
+          </span>
         </div>
-        <label class="lbl">Sale Rate (₹ / Bottle)</label>
-        <input type="number" min="0" step="0.01" id="editRate_${sz}" value="${r || ''}" placeholder="Enter selling price">
+        <div class="grid-2">
+          <div>
+            <label class="lbl">Purchase Rate (₹/Btl)</label>
+            <input type="number" min="0" step="0.01" id="editPurRate_${sz}" value="${pr || ''}" placeholder="Cost price" oninput="updateRateProfitPreview('${sz}')">
+          </div>
+          <div>
+            <label class="lbl">Sale Rate (₹/Btl)</label>
+            <input type="number" min="0" step="0.01" id="editRate_${sz}" value="${sr || ''}" placeholder="Selling price" oninput="updateRateProfitPreview('${sz}')">
+          </div>
+        </div>
       </div>
     `;
   }).join("");
   document.getElementById("ratesModal").classList.add("open");
+}
+
+function updateRateProfitPreview(sz) {
+  const pr = Number(document.getElementById("editPurRate_" + sz)?.value) || 0;
+  const sr = Number(document.getElementById("editRate_" + sz)?.value) || 0;
+  const el = document.getElementById("rateProfPreview_" + sz);
+  if (!el) return;
+  if (pr > 0 && sr > 0) {
+    const prof = sr - pr;
+    el.textContent = `Profit: ₹${prof.toFixed(2)}/Btl`;
+    el.style.color = prof >= 0 ? "#fde047" : "#f87171";
+  } else {
+    el.textContent = "Set both rates for profit";
+    el.style.color = "var(--muted)";
+  }
 }
 
 function saveBrandRates() {
@@ -1548,14 +1579,18 @@ function saveBrandRates() {
   const b = getBrand(activeRatesBrandId);
   if (!state.saleRates) state.saleRates = {};
   if (!state.saleRates[activeRatesBrandId]) state.saleRates[activeRatesBrandId] = {};
+  if (!state.purchaseRates) state.purchaseRates = {};
+  if (!state.purchaseRates[activeRatesBrandId]) state.purchaseRates[activeRatesBrandId] = {};
   sizesForBrand(b).forEach(sz => {
-    const val = Number(document.getElementById("editRate_" + sz).value) || 0;
-    state.saleRates[activeRatesBrandId][sz] = val;
+    const pVal = Number(document.getElementById("editPurRate_" + sz).value) || 0;
+    const sVal = Number(document.getElementById("editRate_" + sz).value) || 0;
+    state.purchaseRates[activeRatesBrandId][sz] = pVal;
+    state.saleRates[activeRatesBrandId][sz] = sVal;
   });
   saveState();
   closeRatesModal();
   renderSaleTab();
-  showToast(`Saved sale rates for ${b.name}`, "success");
+  showToast(`Saved rates for ${b.name}`, "success");
 }
 
 function closeRatesModal() {
