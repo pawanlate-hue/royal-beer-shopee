@@ -678,6 +678,7 @@
         <button class="btn btn-amber" style="flex:1;" onclick="openOpeningModal()">Edit Opening Stock</button>
         <button class="btn btn-primary" style="flex:1;" onclick="window.print()">Print / Save PDF</button>
       </div>
+      <div id="reportCarryInfo" style="font-size:11px; color:var(--muted); margin-top:8px;"></div>
     </div>
 
     <div id="reportHiddenInfo" class="info-banner no-print" style="display:none;"></div>
@@ -2409,6 +2410,24 @@ function renderExciseReport() {
     }
   }
 
+  // Summarize carry-forward totals for quick verification
+  const sumSizes = isWine ? WINE_SIZES : BEER_SIZES;
+  let sumOp = 0, sumRc = 0, sumSl = 0, sumCl = 0;
+  state.brands.forEach(b => {
+    const match = isWine ? b.category === "WINE" : b.category !== "WINE";
+    if (!match || !reg[b.id]) return;
+    sumSizes.forEach(z => {
+      sumOp += reg[b.id].opening[z] || 0;
+      sumRc += reg[b.id].receipt[z] || 0;
+      sumSl += reg[b.id].sales[z] || 0;
+      sumCl += reg[b.id].closing[z] || 0;
+    });
+  });
+  const carryEl = document.getElementById("reportCarryInfo");
+  if (carryEl) {
+    carryEl.textContent = `${typeLabel} Summary (${fmtDate}): Opening ${sumOp} + Receipt ${sumRc} − Sales ${sumSl} = Closing ${sumCl}`;
+  }
+
   const infoBanner = document.getElementById("reportHiddenInfo");
   if (hiddenCount > 0) {
     infoBanner.style.display = "block";
@@ -2472,12 +2491,26 @@ function renderOpeningModalRows() {
 function saveOpeningStock() {
   const date = document.getElementById("reportDate").value || todayISO();
   const type = document.getElementById("reportType").value;
+  if (!state.openingOverrides) state.openingOverrides = {};
   if (!state.openingOverrides[date]) state.openingOverrides[date] = {};
 
+  const affectedIds = new Set();
   state.brands.forEach(b => {
     const match = type === "WINE" ? b.category === "WINE" : b.category !== "WINE";
     if (!match) return;
+    affectedIds.add(b.id);
     state.openingOverrides[date][b.id] = { ...openingDraft[b.id] };
+  });
+
+  // Remove future opening overrides for affected brands so carry-forward isn't zeroed out on later dates
+  Object.keys(state.openingOverrides).forEach(d => {
+    if (d <= date) return;
+    const dayOv = state.openingOverrides[d];
+    if (!dayOv) return;
+    affectedIds.forEach(id => {
+      if (dayOv[id] !== undefined) delete dayOv[id];
+    });
+    if (Object.keys(dayOv).length === 0) delete state.openingOverrides[d];
   });
 
   saveState();
