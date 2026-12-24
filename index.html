@@ -1280,11 +1280,21 @@ function forcePullCloud() {
 
 // ==================== STOCK ENGINE (AUTO CARRY-FORWARD) ====================
 function computeRegisterForDate(targetDate) {
-  // Collect all relevant dates up to targetDate
-  const dateSet = new Set([targetDate]);
-  Object.keys(state.openingOverrides || {}).forEach(d => { if (d <= targetDate) dateSet.add(d); });
-  state.sales.forEach(s => { if (s.date <= targetDate) dateSet.add(s.date); });
-  state.purchases.forEach(p => { if (p.date <= targetDate) dateSet.add(p.date); });
+  const normDate = (d) => String(d || "").trim().slice(0, 10);
+  const target = normDate(targetDate);
+
+  // Collect all relevant dates up to target
+  const dateSet = new Set([target]);
+  const ovMap = {};
+  Object.entries(state.openingOverrides || {}).forEach(([rawD, val]) => {
+    const d = normDate(rawD);
+    if (!d) return;
+    if (!ovMap[d]) ovMap[d] = {};
+    Object.assign(ovMap[d], val || {});
+    if (d <= target) dateSet.add(d);
+  });
+  state.sales.forEach(s => { const d = normDate(s.date); if (d && d <= target) dateSet.add(d); });
+  state.purchases.forEach(p => { const d = normDate(p.date); if (d && d <= target) dateSet.add(d); });
 
   const sortedDates = Array.from(dateSet).sort();
 
@@ -1298,31 +1308,33 @@ function computeRegisterForDate(targetDate) {
   // Index daily sales, receipts, and TP numbers
   const salesByDate = {};
   state.sales.forEach(s => {
-    if (s.date > targetDate) return;
-    if (!salesByDate[s.date]) salesByDate[s.date] = {};
-    if (!salesByDate[s.date][s.brandId]) salesByDate[s.date][s.brandId] = {};
-    salesByDate[s.date][s.brandId][s.size] = (salesByDate[s.date][s.brandId][s.size] || 0) + Number(s.qty || 0);
+    const d = normDate(s.date);
+    if (!d || d > target) return;
+    if (!salesByDate[d]) salesByDate[d] = {};
+    if (!salesByDate[d][s.brandId]) salesByDate[d][s.brandId] = {};
+    salesByDate[d][s.brandId][s.size] = (salesByDate[d][s.brandId][s.size] || 0) + Number(s.qty || 0);
   });
 
   const recByDate = {};
   const tpByDate = {};
   state.purchases.forEach(p => {
-    if (p.date > targetDate) return;
-    if (!recByDate[p.date]) recByDate[p.date] = {};
-    if (!tpByDate[p.date]) tpByDate[p.date] = {};
+    const d = normDate(p.date);
+    if (!d || d > target) return;
+    if (!recByDate[d]) recByDate[d] = {};
+    if (!tpByDate[d]) tpByDate[d] = {};
     (p.items || []).forEach(it => {
-      if (!recByDate[p.date][it.brandId]) recByDate[p.date][it.brandId] = {};
-      recByDate[p.date][it.brandId][it.size] = (recByDate[p.date][it.brandId][it.size] || 0) + Number(it.qty || 0);
+      if (!recByDate[d][it.brandId]) recByDate[d][it.brandId] = {};
+      recByDate[d][it.brandId][it.size] = (recByDate[d][it.brandId][it.size] || 0) + Number(it.qty || 0);
       if (p.tpNo && p.tpNo.trim()) {
-        if (!tpByDate[p.date][it.brandId]) tpByDate[p.date][it.brandId] = new Set();
-        tpByDate[p.date][it.brandId].add(p.tpNo.trim());
+        if (!tpByDate[d][it.brandId]) tpByDate[d][it.brandId] = new Set();
+        tpByDate[d][it.brandId].add(p.tpNo.trim());
       }
     });
   });
 
   let targetResult = {};
   for (const d of sortedDates) {
-    const ov = (state.openingOverrides && state.openingOverrides[d]) || {};
+    const ov = ovMap[d] || {};
     const dSales = salesByDate[d] || {};
     const dRec = recByDate[d] || {};
     const dTp = tpByDate[d] || {};
@@ -1333,8 +1345,10 @@ function computeRegisterForDate(targetDate) {
       const opening = {}, receipt = {}, sales = {}, closing = {};
       sizes.forEach(sz => {
         let op = running[b.id][sz] || 0;
-        if (ov[b.id] && ov[b.id][sz] !== undefined && ov[b.id][sz] !== "") {
-          op = Number(ov[b.id][sz]) || 0;
+        const brandOv = ov[b.id];
+        if (brandOv && brandOv[sz] !== undefined && brandOv[sz] !== "") {
+          const parsedOp = Number(brandOv[sz]);
+          if (!Number.isNaN(parsedOp)) op = parsedOp;
         }
         const rc = (dRec[b.id] && dRec[b.id][sz]) || 0;
         const sl = (dSales[b.id] && dSales[b.id][sz]) || 0;
@@ -1351,7 +1365,7 @@ function computeRegisterForDate(targetDate) {
       };
     });
 
-    if (d === targetDate) targetResult = daySnapshot;
+    if (d === target) targetResult = daySnapshot;
   }
 
   return targetResult;
