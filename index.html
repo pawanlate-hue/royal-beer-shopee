@@ -502,6 +502,15 @@
 
   <!-- ==================== 2. PURCHASE & T.P. TAB ==================== -->
   <section id="tab-purchase" class="tab-panel">
+    <div class="card" style="background:linear-gradient(145deg,#16161c,#1f1014); border-color:rgba(239,68,68,0.45);">
+      <div class="card-title" style="margin-bottom:6px;">
+        <span>Purchase &amp; Balance Summary</span>
+      </div>
+      <div style="font-size:13px; font-weight:800; color:#f4f4f5; line-height:1.5;" id="purBalanceFormula">
+        Total Purchase ₹0.00 − Paid ₹0.00 = Balance ₹0.00
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title">
         <span id="purFormTitle">Add Purchase / T.P. Entry</span>
@@ -577,14 +586,10 @@
 
   <!-- ==================== 3. SUPPLIERS TAB ==================== -->
   <section id="tab-suppliers" class="tab-panel">
-    <div class="summary-grid">
+    <div class="grid-2" style="margin-bottom:12px;">
       <div class="sum-card">
         <div class="k">Outstanding</div>
         <div class="v" style="color:var(--red);" id="supTotalOut">₹0</div>
-      </div>
-      <div class="sum-card">
-        <div class="k">Purchased</div>
-        <div class="v" style="color:var(--navy);" id="supTotalPur">₹0</div>
       </div>
       <div class="sum-card">
         <div class="k">Total Paid</div>
@@ -1688,17 +1693,11 @@ function openSaleModal(brandId) {
             <button class="step-btn" onclick="stepSaleQty('${sz}', 1, ${avail})">+</button>
           </div>
         </div>
-        <div class="row" style="justify-content:space-between; margin-top:8px; gap:8px;">
-          <div style="display:flex; align-items:center; gap:6px; flex:1;">
-            <span style="font-size:11px; font-weight:700; color:var(--muted); white-space:nowrap;">Sale Rate ₹</span>
-            <input type="number" min="0" step="0.01" id="srate_${sz}" value="${sRate || ''}" placeholder="0" style="padding:6px 8px; font-size:13px; max-width:95px;">
-          </div>
-          <div class="quick-chips" style="margin-top:0;">
-            <button class="q-chip" onclick="stepSaleQty('${sz}', 1, ${avail})">+1</button>
-            <button class="q-chip" onclick="stepSaleQty('${sz}', 6, ${avail})">+6</button>
-            <button class="q-chip" onclick="stepSaleQty('${sz}', 12, ${avail})">+12</button>
-            <button class="q-chip" onclick="document.getElementById('sqty_${sz}').value=0; hideSaleErr();">Clr</button>
-          </div>
+        <div class="quick-chips">
+          <button class="q-chip" onclick="stepSaleQty('${sz}', 1, ${avail})">+1</button>
+          <button class="q-chip" onclick="stepSaleQty('${sz}', 6, ${avail})">+6</button>
+          <button class="q-chip" onclick="stepSaleQty('${sz}', 12, ${avail})">+12</button>
+          <button class="q-chip" onclick="document.getElementById('sqty_${sz}').value=0; hideSaleErr();">Clear</button>
         </div>
       </div>
     `;
@@ -1787,9 +1786,7 @@ function confirmBrandSale() {
   if (!state.saleRates) state.saleRates = {};
   if (!state.saleRates[activeSaleBrandId]) state.saleRates[activeSaleBrandId] = {};
   toAdd.forEach(item => {
-    const rInp = document.getElementById("srate_" + item.sz);
-    const rate = rInp ? (Number(rInp.value) || 0) : getSaleRate(activeSaleBrandId, item.sz);
-    if (rate > 0) state.saleRates[activeSaleBrandId][item.sz] = rate;
+    const rate = getSaleRate(activeSaleBrandId, item.sz);
     state.sales.push({
       id: uid("sl"),
       date,
@@ -1826,6 +1823,14 @@ function setPurchaseMode(mode) {
 
 function renderPurchaseTab() {
   updateSupplierDatalist();
+  let totalPur = 0, totalPaid = 0;
+  state.purchases.forEach(p => { if (p.mode === "FULL") totalPur += Number(p.grandTotal || 0); });
+  state.payments.forEach(pm => { totalPaid += Number(pm.amount || 0); });
+  const bal = totalPur - totalPaid;
+  const formulaEl = document.getElementById("purBalanceFormula");
+  if (formulaEl) {
+    formulaEl.innerHTML = `Total Purchase <span style="color:#f87171;">₹${totalPur.toFixed(2)}</span> &minus; Paid <span style="color:#4ade80;">₹${totalPaid.toFixed(2)}</span> = Balance <span style="color:#fde047;">₹${bal.toFixed(2)}</span>`;
+  }
   if (!purDraftItems.length) {
     addPurchaseItemRow(false);
   } else {
@@ -2146,7 +2151,8 @@ function renderSuppliersTab() {
 
   const totalOut = totalPur - totalPaid;
   document.getElementById("supTotalOut").textContent = "₹" + totalOut.toFixed(2);
-  document.getElementById("supTotalPur").textContent = "₹" + totalPur.toFixed(2);
+  const purEl = document.getElementById("supTotalPur");
+  if (purEl) purEl.textContent = "₹" + totalPur.toFixed(2);
   document.getElementById("supTotalPaid").textContent = "₹" + totalPaid.toFixed(2);
   renderSupplierStatement();
 
