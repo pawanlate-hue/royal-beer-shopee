@@ -1939,21 +1939,93 @@ function addPurchaseItemRow(rerender = true) {
   }
 }
 
+function getPurItemBpc(idx) {
+  const it = purDraftItems[idx];
+  const b = getBrand(it && it.brandId) || state.brands[0];
+  return bottlesPerCase(b ? b.category : "STRONG", it ? it.size : "650ML");
+}
+
+function updatePurItemCalcBanner(idx) {
+  const it = purDraftItems[idx];
+  if (!it) return;
+  const bpc = getPurItemBpc(idx);
+  const infoEl = document.getElementById("purItemCalc_" + idx);
+  if (infoEl) {
+    const lineAmt = (Number(it.qty) || 0) * (Number(it.rate) || 0);
+    infoEl.textContent = `1 Case = ${bpc} Btl • ${Number(it.caseQty || 0).toFixed(2)} Case = ${it.qty} Btl` + (purchaseMode === "FULL" ? ` • ₹${Number(it.rate || 0).toFixed(2)}/Btl • Line: ₹${lineAmt.toFixed(2)}` : "");
+  }
+}
+
+function onPurCaseInput(idx, val) {
+  const it = purDraftItems[idx];
+  if (!it) return;
+  const bpc = getPurItemBpc(idx);
+  const cQty = Math.max(0, Number(val) || 0);
+  it.caseQty = cQty;
+  it.looseBtl = 0;
+  it.qty = Math.round(cQty * bpc);
+  const btlEl = document.getElementById("purBtlInp_" + idx);
+  if (btlEl) btlEl.value = it.qty;
+  updatePurItemCalcBanner(idx);
+  recalcPurchaseTotals();
+}
+
+function onPurBtlInput(idx, val) {
+  const it = purDraftItems[idx];
+  if (!it) return;
+  const bpc = getPurItemBpc(idx);
+  const bQty = Math.max(0, Number(val) || 0);
+  it.qty = bQty;
+  it.looseBtl = bQty;
+  const calcCases = bpc > 0 ? Number((bQty / bpc).toFixed(2)) : 0;
+  it.caseQty = calcCases;
+  const caseEl = document.getElementById("purCaseInp_" + idx);
+  if (caseEl) caseEl.value = calcCases;
+  updatePurItemCalcBanner(idx);
+  recalcPurchaseTotals();
+}
+
+function onPurCaseRateInput(idx, val) {
+  const it = purDraftItems[idx];
+  if (!it) return;
+  const bpc = getPurItemBpc(idx);
+  const cRate = Math.max(0, Number(val) || 0);
+  it.caseRate = cRate;
+  const bRate = bpc > 0 ? Number((cRate / bpc).toFixed(2)) : 0;
+  it.rate = bRate;
+  const rateEl = document.getElementById("purBtlRateInp_" + idx);
+  if (rateEl) rateEl.value = bRate;
+  updatePurItemCalcBanner(idx);
+  recalcPurchaseTotals();
+}
+
+function onPurBtlRateInput(idx, val) {
+  const it = purDraftItems[idx];
+  if (!it) return;
+  const bpc = getPurItemBpc(idx);
+  const bRate = Math.max(0, Number(val) || 0);
+  it.rate = bRate;
+  const cRate = Number((bRate * bpc).toFixed(2));
+  it.caseRate = cRate;
+  const caseRateEl = document.getElementById("purCaseRateInp_" + idx);
+  if (caseRateEl) caseRateEl.value = cRate;
+  updatePurItemCalcBanner(idx);
+  recalcPurchaseTotals();
+}
+
 function syncPurItemDerived(idx) {
   const it = purDraftItems[idx];
   if (!it) return;
-  const b = getBrand(it.brandId) || state.brands[0];
-  const bpc = bottlesPerCase(b ? b.category : "STRONG", it.size);
+  const bpc = getPurItemBpc(idx);
   const cQty = Math.max(0, Number(it.caseQty) || 0);
-  const lBtl = Math.max(0, Number(it.looseBtl) || 0);
   const cRate = Math.max(0, Number(it.caseRate) || 0);
-  it.qty = (cQty * bpc) + lBtl;
-  it.rate = bpc > 0 ? (cRate / bpc) : 0;
-  const infoEl = document.getElementById("purItemCalc_" + idx);
-  if (infoEl) {
-    const lineAmt = it.qty * it.rate;
-    infoEl.textContent = `1 Case = ${bpc} Btl • Total: ${it.qty} Btl` + (purchaseMode === "FULL" ? ` • ₹${it.rate.toFixed(2)}/Btl • Line: ₹${lineAmt.toFixed(2)}` : "");
-  }
+  it.qty = Math.round(cQty * bpc);
+  it.rate = bpc > 0 ? Number((cRate / bpc).toFixed(2)) : 0;
+  const btlEl = document.getElementById("purBtlInp_" + idx);
+  if (btlEl) btlEl.value = it.qty;
+  const rateEl = document.getElementById("purBtlRateInp_" + idx);
+  if (rateEl) rateEl.value = it.rate;
+  updatePurItemCalcBanner(idx);
 }
 
 function renderPurchaseItemRows() {
@@ -1988,34 +2060,33 @@ function renderPurchaseItemRows() {
           </div>
           ${purDraftItems.length > 1 ? `<button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="removePurItem(${idx})">✕</button>` : ""}
         </div>
-        <div class="${isFull ? "grid-2" : "grid-3"}" style="margin-bottom:6px;">
+        <div class="grid-3" style="margin-bottom:6px;">
           <div>
             <label class="lbl">Size</label>
             <select onchange="purDraftItems[${idx}].size=this.value; syncPurItemDerived(${idx}); recalcPurchaseTotals();">${sizeOpts}</select>
           </div>
           <div>
             <label class="lbl">Qty (Case)</label>
-            <input type="number" min="0" value="${it.caseQty}" oninput="purDraftItems[${idx}].caseQty=Number(this.value)||0; syncPurItemDerived(${idx}); recalcPurchaseTotals();">
+            <input type="number" min="0" step="0.01" id="purCaseInp_${idx}" value="${it.caseQty}" oninput="onPurCaseInput(${idx}, this.value)">
           </div>
-          ${!isFull ? `
           <div>
-            <label class="lbl">Qty (Btl) Opt.</label>
-            <input type="number" min="0" value="${it.looseBtl}" oninput="purDraftItems[${idx}].looseBtl=Number(this.value)||0; syncPurItemDerived(${idx}); recalcPurchaseTotals();">
-          </div>` : ""}
+            <label class="lbl">Qty (Btl) Auto/Opt</label>
+            <input type="number" min="0" step="1" id="purBtlInp_${idx}" value="${it.qty}" oninput="onPurBtlInput(${idx}, this.value)">
+          </div>
         </div>
         ${isFull ? `
         <div class="grid-2">
           <div>
-            <label class="lbl">Qty (Btl) Optional</label>
-            <input type="number" min="0" value="${it.looseBtl}" oninput="purDraftItems[${idx}].looseBtl=Number(this.value)||0; syncPurItemDerived(${idx}); recalcPurchaseTotals();">
+            <label class="lbl">Rate / Case (₹)</label>
+            <input type="number" min="0" step="0.01" id="purCaseRateInp_${idx}" value="${it.caseRate}" oninput="onPurCaseRateInput(${idx}, this.value)">
           </div>
           <div>
-            <label class="lbl">Rate / Case (₹)</label>
-            <input type="number" min="0" step="0.01" value="${it.caseRate}" oninput="purDraftItems[${idx}].caseRate=Number(this.value)||0; syncPurItemDerived(${idx}); recalcPurchaseTotals();">
+            <label class="lbl">Rate / Btl (₹) Auto</label>
+            <input type="number" min="0" step="0.01" id="purBtlRateInp_${idx}" value="${it.rate.toFixed(2)}" oninput="onPurBtlRateInput(${idx}, this.value)">
           </div>
         </div>` : ""}
-        <div id="purItemCalc_${idx}" style="font-size:11px; font-weight:700; color:#86efac; margin-top:6px;">
-          1 Case = ${bpc} Btl • Total: ${it.qty} Btl${isFull ? ` • ₹${it.rate.toFixed(2)}/Btl • Line: ₹${lineAmt.toFixed(2)}` : ""}
+        <div id="purItemCalc_${idx}" style="font-size:11px; font-weight:700; color:var(--green); margin-top:6px;">
+          1 Case = ${bpc} Btl • ${Number(it.caseQty || 0).toFixed(2)} Case = ${it.qty} Btl${isFull ? ` • ₹${it.rate.toFixed(2)}/Btl • Line: ₹${lineAmt.toFixed(2)}` : ""}
         </div>
       </div>
     `;
