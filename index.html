@@ -13,6 +13,8 @@
 <title>Royal Beer Shopee — Excise & Stock Manager</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
   :root {
     --bg: #f5efe6;
@@ -598,6 +600,10 @@
       </div>
     </div>
 
+    <div class="card" style="padding:12px;">
+      <button class="btn btn-amber btn-block" onclick="openAddSupplierModal()">+ Add New Supplier (with Old Outstanding)</button>
+    </div>
+
     <div class="card">
       <div class="card-title">Record Supplier Payment</div>
       <div class="grid-2" style="margin-bottom:8px;">
@@ -627,8 +633,8 @@
       <div class="card-title">
         <span>Shareable Supplier Statement</span>
         <div class="row" style="gap:6px;">
-          <button class="btn btn-blue btn-sm" onclick="copySupplierStatement()">Copy Text</button>
-          <button class="btn btn-green btn-sm" onclick="shareSupplierStatement()">WhatsApp / Share</button>
+          <button class="btn btn-outline btn-sm" onclick="copySupplierStatement()">Copy</button>
+          <button class="btn btn-green btn-sm" onclick="downloadSupplierStatementPDF()">Download PDF</button>
         </div>
       </div>
       <div class="grid-2" style="margin-bottom:8px;">
@@ -933,6 +939,42 @@
   </div>
 </div>
 
+<!-- ==================== ADD / EDIT SUPPLIER MODAL ==================== -->
+<div class="modal-backdrop" id="supplierModal" onclick="if(event.target===this) closeSupplierModal()">
+  <div class="modal-sheet" style="max-width:520px;">
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-title" id="supplierModalTitle">Add New Supplier</div>
+        <div style="font-size:12px; color:var(--muted);">Enter supplier details and previous (old) outstanding balance</div>
+      </div>
+      <button class="close-btn" onclick="closeSupplierModal()">×</button>
+    </div>
+    <div style="margin-bottom:8px;">
+      <label class="lbl">Supplier Name *</label>
+      <input type="text" id="supNameInp" placeholder="e.g. Desh Videsh Trade">
+    </div>
+    <div class="grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="lbl">Old Outstanding (₹)</label>
+        <input type="number" min="0" step="0.01" id="supOldOutInp" placeholder="0.00">
+      </div>
+      <div>
+        <label class="lbl">Phone / Mobile</label>
+        <input type="text" id="supPhoneInp" placeholder="Optional">
+      </div>
+    </div>
+    <div style="margin-bottom:8px;">
+      <label class="lbl">Address / City</label>
+      <input type="text" id="supAddressInp" placeholder="Optional">
+    </div>
+    <div style="margin-bottom:12px;">
+      <label class="lbl">Note / Details</label>
+      <input type="text" id="supNoteInp" placeholder="e.g. Previous ledger balance as of 01/12/2026">
+    </div>
+    <button class="btn btn-green btn-block" onclick="saveNewSupplier()">Save Supplier</button>
+  </div>
+</div>
+
 <script>
 // ==================== CONSTANTS & DEFAULT DATA ====================
 const BEER_SIZES = ["650ML", "500ML", "330ML"];
@@ -1053,7 +1095,8 @@ function getDefaultState() {
     openingOverrides: {}, // { "YYYY-MM-DD": { brandId: { size: qty } } }
     sales: [],            // [{ id, date, brandId, size, qty, ts }]
     purchases: [],        // [{ id, date, mode, tpNo, supplier, billNo, items:[{brandId,size,qty,rate}], taxes:[{id,name,mode,sign,val,amt}], subTotal, taxTotal, grandTotal, ts }]
-    payments: []          // [{ id, date, supplier, amount, note, ts }]
+    payments: [],         // [{ id, date, supplier, amount, note, ts }]
+    suppliers: []         // [{ id, name, oldOutstanding, phone, address, note, ts }]
   };
 }
 
@@ -1150,7 +1193,8 @@ function loadLocalState() {
         openingOverrides: parsed.openingOverrides || {},
         sales: Array.isArray(parsed.sales) ? parsed.sales : [],
         purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
-        payments: Array.isArray(parsed.payments) ? parsed.payments : []
+        payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+        suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : []
       };
     }
   } catch (e) {
@@ -1338,6 +1382,17 @@ function computeRegisterForDate(targetDate) {
 
   const recByDate = {};
   const tpByDate = {};
+  const supRec = getSupplierRecord(supplierName);
+  if (supRec && Number(supRec.oldOutstanding || 0) > 0) {
+    rows.push({
+      date: "Opening",
+      ts: 0,
+      desc: "Old Outstanding" + (supRec.note ? " (" + supRec.note + ")" : ""),
+      credit: Number(supRec.oldOutstanding || 0),
+      debit: 0
+    });
+  }
+
   state.purchases.forEach(p => {
     const d = normDate(p.date);
     if (!d || d > target) return;
@@ -1904,10 +1959,11 @@ function setPurchaseMode(mode) {
 
 function renderPurchaseTab() {
   updateSupplierDatalist();
-  let totalPur = 0, totalPaid = 0;
+  let totalOld = 0, totalPur = 0, totalPaid = 0;
+  (state.suppliers || []).forEach(s => { totalOld += Number(s.oldOutstanding || 0); });
   state.purchases.forEach(p => { if (p.mode === "FULL") totalPur += Number(p.grandTotal || 0); });
   state.payments.forEach(pm => { totalPaid += Number(pm.amount || 0); });
-  const bal = totalPur - totalPaid;
+  const bal = totalOld + totalPur - totalPaid;
   const formulaEl = document.getElementById("purBalanceFormula");
   if (formulaEl) {
     formulaEl.innerHTML = `Total Purchase <span style="color:#f87171;">₹${totalPur.toFixed(2)}</span> &minus; Paid <span style="color:#4ade80;">₹${totalPaid.toFixed(2)}</span> = Balance <span style="color:#fde047;">₹${bal.toFixed(2)}</span>`;
@@ -2331,23 +2387,121 @@ function deleteTaxCol(idx) {
 }
 
 // ==================== 3. SUPPLIERS TAB ====================
-function updateSupplierDatalist() {
+function getAllSupplierNames() {
   const names = new Set();
+  (state.suppliers || []).forEach(s => { if (s && s.name) names.add(s.name.trim()); });
   state.purchases.forEach(p => { if (p.supplier) names.add(p.supplier.trim()); });
   state.payments.forEach(p => { if (p.supplier) names.add(p.supplier.trim()); });
-  document.getElementById("supplierDatalist").innerHTML = Array.from(names).sort()
-    .map(n => `<option value="${esc(n)}">`).join("");
+  return Array.from(names).sort();
+}
+
+function getSupplierRecord(name) {
+  const key = String(name || "").trim().toLowerCase();
+  return (state.suppliers || []).find(s => String(s.name || "").trim().toLowerCase() === key) || null;
+}
+
+function updateSupplierDatalist() {
+  const dl = document.getElementById("supplierDatalist");
+  if (!dl) return;
+  dl.innerHTML = getAllSupplierNames().map(n => `<option value="${esc(n)}">`).join("");
+}
+
+let editingSupplierId = null;
+function openAddSupplierModal(supplierId = null) {
+  editingSupplierId = supplierId;
+  const titleEl = document.getElementById("supplierModalTitle");
+  if (supplierId) {
+    const rec = (state.suppliers || []).find(s => s.id === supplierId);
+    if (!rec) return;
+    titleEl.textContent = "Edit Supplier Details";
+    document.getElementById("supNameInp").value = rec.name || "";
+    document.getElementById("supOldOutInp").value = Number(rec.oldOutstanding || 0) || "";
+    document.getElementById("supPhoneInp").value = rec.phone || "";
+    document.getElementById("supAddressInp").value = rec.address || "";
+    document.getElementById("supNoteInp").value = rec.note || "";
+  } else {
+    titleEl.textContent = "Add New Supplier";
+    document.getElementById("supNameInp").value = "";
+    document.getElementById("supOldOutInp").value = "";
+    document.getElementById("supPhoneInp").value = "";
+    document.getElementById("supAddressInp").value = "";
+    document.getElementById("supNoteInp").value = "";
+  }
+  document.getElementById("supplierModal").classList.add("open");
+}
+
+function closeSupplierModal() {
+  document.getElementById("supplierModal").classList.remove("open");
+  editingSupplierId = null;
+}
+
+function saveNewSupplier() {
+  const name = document.getElementById("supNameInp").value.trim();
+  const oldOutstanding = Math.max(0, Number(document.getElementById("supOldOutInp").value) || 0);
+  const phone = document.getElementById("supPhoneInp").value.trim();
+  const address = document.getElementById("supAddressInp").value.trim();
+  const note = document.getElementById("supNoteInp").value.trim();
+
+  if (!name) return showToast("Enter Supplier Name", "error");
+  if (!Array.isArray(state.suppliers)) state.suppliers = [];
+
+  if (editingSupplierId) {
+    const idx = state.suppliers.findIndex(s => s.id === editingSupplierId);
+    if (idx >= 0) {
+      state.suppliers[idx] = { ...state.suppliers[idx], name, oldOutstanding, phone, address, note };
+    }
+  } else {
+    const existing = getSupplierRecord(name);
+    if (existing) {
+      existing.oldOutstanding = oldOutstanding;
+      existing.phone = phone;
+      existing.address = address;
+      existing.note = note;
+    } else {
+      state.suppliers.push({
+        id: uid("sup"),
+        name,
+        oldOutstanding,
+        phone,
+        address,
+        note,
+        ts: Date.now()
+      });
+    }
+  }
+
+  saveState();
+  closeSupplierModal();
+  renderSuppliersTab();
+  showToast(`Saved supplier: ${name}`, "success");
+}
+
+function deleteSupplier(id) {
+  if (!confirm("Delete this supplier record? (Their saved purchases & payments will remain.)")) return;
+  state.suppliers = (state.suppliers || []).filter(s => s.id !== id);
+  saveState();
+  renderSuppliersTab();
+  showToast("Supplier deleted");
 }
 
 function renderSuppliersTab() {
   updateSupplierDatalist();
   const map = {};
-  let totalPur = 0, totalPaid = 0;
+  let totalOld = 0, totalPur = 0, totalPaid = 0;
+
+  (state.suppliers || []).forEach(sup => {
+    const s = (sup.name || "").trim();
+    if (!s) return;
+    if (!map[s]) map[s] = { oldOut: 0, pur: 0, paid: 0, rec: sup };
+    map[s].oldOut += Number(sup.oldOutstanding || 0);
+    map[s].rec = sup;
+    totalOld += Number(sup.oldOutstanding || 0);
+  });
 
   state.purchases.forEach(p => {
     if (p.mode !== "FULL" || !p.supplier) return;
     const s = p.supplier.trim();
-    if (!map[s]) map[s] = { pur: 0, paid: 0 };
+    if (!map[s]) map[s] = { oldOut: 0, pur: 0, paid: 0, rec: getSupplierRecord(s) };
     map[s].pur += Number(p.grandTotal || 0);
     totalPur += Number(p.grandTotal || 0);
   });
@@ -2355,12 +2509,12 @@ function renderSuppliersTab() {
   state.payments.forEach(pm => {
     const s = (pm.supplier || "").trim();
     if (!s) return;
-    if (!map[s]) map[s] = { pur: 0, paid: 0 };
+    if (!map[s]) map[s] = { oldOut: 0, pur: 0, paid: 0, rec: getSupplierRecord(s) };
     map[s].paid += Number(pm.amount || 0);
     totalPaid += Number(pm.amount || 0);
   });
 
-  const totalOut = totalPur - totalPaid;
+  const totalOut = totalOld + totalPur - totalPaid;
   document.getElementById("supTotalOut").textContent = "₹" + totalOut.toFixed(2);
   const purEl = document.getElementById("supTotalPur");
   if (purEl) purEl.textContent = "₹" + totalPur.toFixed(2);
@@ -2374,16 +2528,21 @@ function renderSuppliersTab() {
   } else {
     balWrap.innerHTML = suppliers.map(name => {
       const d = map[name];
-      const out = d.pur - d.paid;
+      const out = d.oldOut + d.pur - d.paid;
+      const meta = d.rec ? [d.rec.phone, d.rec.address].filter(Boolean).join(" • ") : "";
       return `
-        <div class="log-row">
-          <div>
+        <div class="log-row" style="align-items:flex-start;">
+          <div style="flex:1; min-width:0;">
             <strong>${esc(name)}</strong>
-            <div style="font-size:11px; color:var(--muted);">Purchased: ₹${d.pur.toFixed(2)} • Paid: ₹${d.paid.toFixed(2)}</div>
+            ${meta ? `<div style="font-size:11px; color:var(--muted);">${esc(meta)}</div>` : ""}
+            <div style="font-size:11px; color:var(--muted);">
+              ${d.oldOut > 0 ? `Old: ₹${d.oldOut.toFixed(2)} • ` : ""}Purchased: ₹${d.pur.toFixed(2)} • Paid: ₹${d.paid.toFixed(2)}
+            </div>
           </div>
-          <div style="text-align:right;">
+          <div style="text-align:right; flex-shrink:0;">
             <div style="font-weight:900; color:${out > 0 ? "var(--red)" : "var(--green)"};">₹${out.toFixed(2)}</div>
             <div style="font-size:10px; color:var(--muted);">${out > 0 ? "Outstanding" : "Settled"}</div>
+            ${d.rec ? `<button class="btn btn-outline btn-sm" style="margin-top:4px; padding:3px 7px; font-size:10px;" onclick="openAddSupplierModal('${d.rec.id}')">Edit</button>` : ""}
           </div>
         </div>
       `;
@@ -3036,10 +3195,7 @@ function renderSupplierStatement() {
   const box = document.getElementById("supplierStatementBox");
   if (!sel || !box) return;
 
-  const names = new Set();
-  state.purchases.forEach(p => { if (p.mode === "FULL" && p.supplier) names.add(p.supplier.trim()); });
-  state.payments.forEach(pm => { if (pm.supplier) names.add(pm.supplier.trim()); });
-  const list = Array.from(names).sort();
+  const list = getAllSupplierNames();
 
   const prev = sel.value;
   sel.innerHTML = list.length
@@ -3134,6 +3290,91 @@ function fallbackCopy(txt) {
   document.execCommand("copy");
   document.body.removeChild(ta);
   showToast("Statement copied!", "success");
+}
+
+
+function downloadSupplierStatementPDF() {
+  const supplier = document.getElementById("stmtSupplierSelect")?.value;
+  if (!supplier) return showToast("Select a supplier first", "error");
+  const rangeVal = document.getElementById("stmtRangeSelect")?.value || "ALL";
+  const data = buildSupplierStatementData(supplier, rangeVal);
+  const supRec = getSupplierRecord(supplier);
+  const firm = state.shop.firmName || "ROYAL BEER SHOPEE";
+  const lic = state.shop.licNo || "";
+  const addr = state.shop.address || "";
+
+  if (window.jspdf && window.jspdf.jsPDF) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+    // Header
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.setTextColor(32, 32, 32);
+    doc.text(firm, 14, 16);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(90, 90, 90);
+    doc.text(`Lic No: ${lic}${addr ? "  |  " + addr : ""}`, 14, 22);
+
+    doc.setDrawColor(200, 90, 23);
+    doc.setLineWidth(0.7);
+    doc.line(14, 25, 196, 25);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(32, 32, 32);
+    doc.text(`SUPPLIER STATEMENT: ${supplier}`, 14, 33);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    const metaParts = [];
+    if (supRec && supRec.phone) metaParts.push("Phone: " + supRec.phone);
+    if (supRec && supRec.address) metaParts.push("Address: " + supRec.address);
+    metaParts.push("Generated: " + formatExciseDate(todayISO()));
+    doc.text(metaParts.join("  |  "), 14, 39);
+
+    const bodyRows = data.rows.map(r => [
+      r.date,
+      r.desc,
+      r.credit ? r.credit.toFixed(2) : "-",
+      r.debit ? r.debit.toFixed(2) : "-",
+      r.balance.toFixed(2)
+    ]);
+
+    if (typeof doc.autoTable === "function") {
+      doc.autoTable({
+        startY: 44,
+        head: [["Date", "Details", "Credit (Rs.)", "Debit (Rs.)", "Balance (Rs.)"]],
+        body: bodyRows,
+        foot: [
+          ["", `Total (${rangeVal === "ALL" ? "All" : "Last " + rangeVal + " Days"})`, data.totalCredit.toFixed(2), data.totalDebit.toFixed(2), data.closingBalance.toFixed(2)]
+        ],
+        theme: "grid",
+        headStyles: { fillColor: [32, 32, 32], textColor: [255, 255, 255], fontSize: 9 },
+        footStyles: { fillColor: [245, 239, 230], textColor: [32, 32, 32], fontStyle: "bold", fontSize: 9 },
+        styles: { fontSize: 8.5, cellPadding: 3 },
+        columnStyles: {
+          2: { halign: "right" },
+          3: { halign: "right" },
+          4: { halign: "right" }
+        }
+      });
+      const finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 10 : 80;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(data.closingBalance > 0 ? 180 : 75, data.closingBalance > 0 ? 35 : 112, data.closingBalance > 0 ? 24 : 85);
+      doc.text(`Net Outstanding Balance: Rs. ${data.closingBalance.toFixed(2)}`, 14, finalY);
+    }
+
+    const cleanName = supplier.replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
+    doc.save(`${cleanName} statement.pdf`);
+    showToast("PDF Statement downloaded!", "success");
+  } else {
+    showToast("PDF library offline — opening print dialog", "error");
+    window.print();
+  }
 }
 
 function shareSupplierStatement() {
