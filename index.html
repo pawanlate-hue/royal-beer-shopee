@@ -45,24 +45,24 @@
   .topbar {
     position: sticky; top: 0; z-index: 40;
     background: #faf8f5; color: var(--ink);
-    padding: 12px 14px;
+    padding: 10px 12px;
     border-bottom: 1px solid var(--line);
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    box-shadow: 0 2px 10px rgba(15,23,42,0.18);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    box-shadow: 0 2px 10px rgba(15,23,42,0.08);
   }
-  .brand-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-head { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
   .logo-badge {
-    width: 38px; height: 38px; border-radius: 10px;
-    background: linear-gradient(135deg, #c85a17, #9a400b); color: #fff; box-shadow: 0 2px 8px rgba(200,90,23,0.28);
-    font-weight: 800; font-size: 16px;
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, #c85a17, #9a400b); color: #fff; box-shadow: 0 2px 8px rgba(200,90,23,0.25);
+    font-weight: 800; font-size: 14px;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
-  .shop-title { font-family: 'Fraunces', Georgia, serif; font-weight: 800; font-size: 15px; letter-spacing: 0.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .shop-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shop-title { font-family: 'Fraunces', Georgia, serif; font-weight: 800; font-size: 13.5px; letter-spacing: 0.2px; line-height: 1.15; white-space: nowrap; }
+  .shop-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sync-pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 10px; border-radius: 999px;
-    font-size: 11px; font-weight: 700; flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 8px; border-radius: 999px;
+    font-size: 10px; font-weight: 700; flex-shrink: 0;
     border: 1px solid var(--line);
     background: #f0e8dc; color: var(--ink);
     cursor: pointer;
@@ -108,21 +108,42 @@
   .btn-block { width: 100%; }
 
   /* Pills & Filters */
-  .filter-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin: 10px 0; }
+  .filter-bar {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin: 8px 0;
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .filter-bar::-webkit-scrollbar { display: none; }
   .filter-chip {
-    padding: 7px 14px; border-radius: 999px; border: 1.2px solid var(--line);
-    background: #ffffff; color: var(--ink); font-size: 13px; font-weight: 700;
+    padding: 6px 12px; border-radius: 999px; border: 1.2px solid var(--line);
+    background: #ffffff; color: var(--ink); font-size: 12px; font-weight: 700;
     white-space: nowrap; cursor: pointer;
   }
-  .filter-chip.active { background: #c85a17; color: #fff; border-color: #c85a17; box-shadow: 0 2px 8px rgba(200,90,23,0.28); }
+  .filter-chip.active { background: #c85a17; color: #fff; border-color: #c85a17; box-shadow: 0 2px 8px rgba(200,90,23,0.25); }
+
+  .compact-sale-row {
+    display: flex; align-items: stretch; gap: 8px;
+  }
+  .date-controls {
+    flex: 1.15; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  }
+  .date-controls .row { flex-wrap: nowrap; gap: 6px; }
+  .date-controls input[type="date"] { padding: 7px 8px; font-size: 12.5px; }
+  .date-controls .btn { padding: 7px 10px; font-size: 12px; flex-shrink: 0; }
 
   /* Stat badge */
   .stat-box {
-    background: var(--green-bg); border: 1px solid #bbf7d0; border-radius: 12px;
-    padding: 8px 12px; display: inline-flex; flex-direction: column;
+    flex: 0.95; min-width: 0;
+    background: #e8f0ea; border: 1px solid #c7d9cc; border-radius: 12px;
+    padding: 7px 10px; display: flex; flex-direction: column; justify-content: center;
   }
-  .stat-box .k { font-size: 10px; font-weight: 800; color: var(--green); text-transform: uppercase; }
-  .stat-box .v { font-size: 18px; font-weight: 900; color: #14532d; }
+  .stat-box .k { font-size: 9px; font-weight: 800; color: var(--green); text-transform: uppercase; letter-spacing: 0.3px; }
+  .stat-box .v { font-size: 16px; font-weight: 900; color: #365940; line-height: 1.2; }
+
+  /* Category accent stripes & low-stock highlight */
+  .brand-item.cat-STRONG { border-left: 4px solid #b45309; }
+  .brand-item.cat-MILD { border-left: 4px solid #2f855a; }
+  .brand-item.cat-WINE { border-left: 4px solid #7f1d1d; }
+  .s-badge.low-stock { background: #fef3c7; color: #92400e; border-color: #f59e0b; font-weight: 700; }
 
   /* Brand List (One by One) */
   .section-hdr {
@@ -464,19 +485,19 @@
 
   <!-- ==================== 1. SALE TAB ==================== -->
   <section id="tab-sale" class="tab-panel active">
-    <div class="card">
-      <div class="row" style="justify-content:space-between;">
-        <div style="flex:1; min-width:145px;">
-          <label class="lbl">Sale Date</label>
-          <input type="date" id="saleDate" onchange="onSaleDateChange()">
+    <div class="card" style="padding:11px 12px;">
+      <div class="compact-sale-row">
+        <div class="date-controls">
+          <label class="lbl" style="margin-bottom:1px;">Sale Date</label>
+          <div class="row">
+            <input type="date" id="saleDate" onchange="onSaleDateChange()">
+            <button class="btn btn-outline" onclick="setTodayDate('saleDate'); onSaleDateChange();">Today</button>
+          </div>
         </div>
-        <div style="padding-top:18px;">
-          <button class="btn btn-outline" onclick="setTodayDate('saleDate'); onSaleDateChange();">Today</button>
-        </div>
-        <div class="stat-box" onclick="openProfitModal()" style="cursor:pointer; border-color:#c7d9cc; background:#e8f0ea;" title="Tap to view sale amount & profit breakdown">
-          <span class="k">Today Sale • Tap Profit ▸</span>
-          <span class="v" id="soldTodayAmt" style="color:#365940; font-family:'Roboto Mono',monospace;">₹0</span>
-          <span style="font-size:11px; font-weight:700; color:#4b7055;" id="soldTodayCount">0 Btl • Profit: ₹0</span>
+        <div class="stat-box" onclick="openProfitModal()" style="cursor:pointer;" title="Tap to view sale amount & profit breakdown">
+          <span class="k">Today Sale • Profit ▸</span>
+          <span class="v" id="soldTodayAmt" style="font-family:'Roboto Mono',monospace;">₹0</span>
+          <span style="font-size:10px; font-weight:700; color:#4b7055; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="soldTodayCount">0 Btl • ₹0</span>
         </div>
       </div>
 
@@ -1007,7 +1028,7 @@ const DEFAULT_BRANDS = [
   // Strong Beer
   { id: "b_kf_st", name: "KINGFISHER STRONG", category: "STRONG" },
   { id: "b_canon", name: "CANON", category: "STRONG" },
-  { id: "b_bud_mag", name: "BUDWEISER MANGUM", category: "STRONG" },
+  { id: "b_bud_mag", name: "BUDWEISER MAGNUM", category: "STRONG" },
   { id: "b_hay2000", name: "HAYWARD 2000", category: "STRONG" },
   { id: "b_tub_st", name: "TUBORG STRONG", category: "STRONG" },
   { id: "b_tub_cl", name: "TUBORG CLASSIC", category: "STRONG" },
@@ -1770,13 +1791,14 @@ function renderSaleBrandList() {
       sizes.forEach(sz => {
         const av = info ? (info.closing[sz] || 0) : 0;
         if (b.category !== "WINE" || av > 0) {
-          badges += `<span class="s-badge ${av > 0 ? "has-stock" : "zero-stock"}">${sz}: ${av}</span>`;
+          const badgeCls = av <= 0 ? "zero-stock" : (av <= 12 ? "low-stock" : "has-stock");
+          badges += `<span class="s-badge ${badgeCls}">${sz}: ${av}</span>`;
         }
       });
       if (!badges) badges = `<span class="s-badge zero-stock">Out of Stock (0)</span>`;
 
       html += `
-        <div class="brand-item" onclick="openSaleModal('${b.id}')">
+        <div class="brand-item cat-${b.category}" onclick="openSaleModal('${b.id}')">
           <div class="brand-thumb">${getBrandThumbHtml(b)}</div>
           <div class="brand-content">
             <div class="brand-name">${esc(b.name)}</div>
