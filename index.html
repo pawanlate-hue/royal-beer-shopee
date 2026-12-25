@@ -528,7 +528,7 @@
           <input type="date" id="purDate">
         </div>
         <div>
-          <label class="lbl">T.P. No. (Shows on Report)</label>
+          <label class="lbl">T.P. No. * (Required to Save)</label>
           <input type="text" id="purTpNo" placeholder="e.g. TP-2026/1045">
         </div>
       </div>
@@ -548,7 +548,7 @@
       </div>
 
       <div style="display:flex; align-items:center; justify-content:space-between; margin:12px 0 6px;">
-        <label class="lbl" style="margin:0;">Items Received (Bottles)</label>
+        <label class="lbl" style="margin:0;">Items Received (Case / Optional Btl)</label>
         <button class="btn btn-blue btn-sm" onclick="addPurchaseItemRow()">+ Add Brand</button>
       </div>
       <div id="purItemsWrap"></div>
@@ -683,6 +683,11 @@
         <label style="font-size:11px; color:var(--ink); display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
           <input type="checkbox" id="reportShowZero" onchange="renderExciseReport()"> Show 0-stock brands
         </label>
+      </div>
+      <div id="reportOverrideFixBar" style="display:none; margin-top:8px;">
+        <button class="btn btn-outline btn-sm" style="color:#f87171; border-color:rgba(248,113,113,0.45); width:100%;" onclick="clearOpeningOverrideForDate()">
+          Remove Opening Override on This Date (Carry Forward From Previous Day)
+        </button>
       </div>
     </div>
 
@@ -1087,6 +1092,20 @@ function uid(prefix) {
 
 function sizesForBrand(brand) {
   return brand && brand.category === "WINE" ? WINE_SIZES : BEER_SIZES;
+}
+
+function bottlesPerCase(category, size) {
+  const sz = String(size || "").toUpperCase().trim();
+  if (category === "WINE") {
+    if (sz === "750ML" || sz === "650ML") return 12;
+    if (sz === "180ML") return 48;
+    // 500ML, 375ML, 330ML, 250ML
+    return 24;
+  }
+  // Beer (STRONG / MILD)
+  if (sz === "650ML") return 12;
+  // 500ML, 330ML
+  return 24;
 }
 
 function getBrand(id) {
@@ -1907,12 +1926,32 @@ function addPurchaseItemRow(rerender = true) {
   purDraftItems.push({
     brandId: firstBrand ? firstBrand.id : "",
     size: firstBrand ? sizesForBrand(firstBrand)[0] : "650ML",
-    qty: 1,
+    caseQty: 1,
+    looseBtl: 0,
+    caseRate: 0,
+    qty: bottlesPerCase(firstBrand ? firstBrand.category : "STRONG", firstBrand ? sizesForBrand(firstBrand)[0] : "650ML"),
     rate: 0
   });
   if (rerender) {
     renderPurchaseItemRows();
     recalcPurchaseTotals();
+  }
+}
+
+function syncPurItemDerived(idx) {
+  const it = purDraftItems[idx];
+  if (!it) return;
+  const b = getBrand(it.brandId) || state.brands[0];
+  const bpc = bottlesPerCase(b ? b.category : "STRONG", it.size);
+  const cQty = Math.max(0, Number(it.caseQty) || 0);
+  const lBtl = Math.max(0, Number(it.looseBtl) || 0);
+  const cRate = Math.max(0, Number(it.caseRate) || 0);
+  it.qty = (cQty * bpc) + lBtl;
+  it.rate = bpc > 0 ? (cRate / bpc) : 0;
+  const infoEl = document.getElementById("purItemCalc_" + idx);
+  if (infoEl) {
+    const lineAmt = it.qty * it.rate;
+    infoEl.textContent = `1 Case = ${bpc} Btl • Total: ${it.qty} Btl` + (purchaseMode === "FULL" ? ` • ₹${it.rate.toFixed(2)}/Btl • Line: ₹${lineAmt.toFixed(2)}` : "");
   }
 }
 
@@ -1923,12 +1962,22 @@ function renderPurchaseItemRows() {
     const b = getBrand(it.brandId) || state.brands[0];
     const sizes = sizesForBrand(b);
     if (!sizes.includes(it.size)) it.size = sizes[0];
+    const bpc = bottlesPerCase(b ? b.category : "STRONG", it.size);
+
+    // Ensure caseQty/looseBtl/caseRate exist for older drafts
+    if (it.caseQty === undefined) it.caseQty = Math.floor((Number(it.qty) || 0) / bpc);
+    if (it.looseBtl === undefined) it.looseBtl = (Number(it.qty) || 0) % bpc;
+    if (it.caseRate === undefined) it.caseRate = Number(((Number(it.rate) || 0) * bpc).toFixed(2));
+    it.qty = (Math.max(0, Number(it.caseQty) || 0) * bpc) + Math.max(0, Number(it.looseBtl) || 0);
+    it.rate = bpc > 0 ? (Math.max(0, Number(it.caseRate) || 0) / bpc) : 0;
+
     const brandOpts = state.brands.map(br =>
       `<option value="${br.id}" ${br.id === it.brandId ? "selected" : ""}>${esc(br.name)} (${br.category})</option>`
     ).join("");
     const sizeOpts = sizes.map(sz =>
       `<option value="${sz}" ${sz === it.size ? "selected" : ""}>${sz}</option>`
     ).join("");
+    const lineAmt = it.qty * it.rate;
 
     return `
       <div class="item-line">
@@ -1938,20 +1987,34 @@ function renderPurchaseItemRows() {
           </div>
           ${purDraftItems.length > 1 ? `<button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="removePurItem(${idx})">✕</button>` : ""}
         </div>
-        <div class="${isFull ? "grid-3" : "grid-2"}">
+        <div class="${isFull ? "grid-2" : "grid-3"}" style="margin-bottom:6px;">
           <div>
             <label class="lbl">Size</label>
-            <select onchange="purDraftItems[${idx}].size=this.value">${sizeOpts}</select>
+            <select onchange="purDraftItems[${idx}].size=this.value; syncPurItemDerived(${idx}); recalcPurchaseTotals();">${sizeOpts}</select>
           </div>
           <div>
-            <label class="lbl">Qty (Btl)</label>
-            <input type="number" min="1" value="${it.qty}" oninput="purDraftItems[${idx}].qty=Number(this.value)||0; recalcPurchaseTotals();">
+            <label class="lbl">Qty (Case)</label>
+            <input type="number" min="0" value="${it.caseQty}" oninput="purDraftItems[${idx}].caseQty=Number(this.value)||0; syncPurItemDerived(${idx}); recalcPurchaseTotals();">
           </div>
-          ${isFull ? `
+          ${!isFull ? `
           <div>
-            <label class="lbl">Rate / Btl (₹)</label>
-            <input type="number" min="0" step="0.01" value="${it.rate}" oninput="purDraftItems[${idx}].rate=Number(this.value)||0; recalcPurchaseTotals();">
+            <label class="lbl">Qty (Btl) Opt.</label>
+            <input type="number" min="0" value="${it.looseBtl}" oninput="purDraftItems[${idx}].looseBtl=Number(this.value)||0; syncPurItemDerived(${idx}); recalcPurchaseTotals();">
           </div>` : ""}
+        </div>
+        ${isFull ? `
+        <div class="grid-2">
+          <div>
+            <label class="lbl">Qty (Btl) Optional</label>
+            <input type="number" min="0" value="${it.looseBtl}" oninput="purDraftItems[${idx}].looseBtl=Number(this.value)||0; syncPurItemDerived(${idx}); recalcPurchaseTotals();">
+          </div>
+          <div>
+            <label class="lbl">Rate / Case (₹)</label>
+            <input type="number" min="0" step="0.01" value="${it.caseRate}" oninput="purDraftItems[${idx}].caseRate=Number(this.value)||0; syncPurItemDerived(${idx}); recalcPurchaseTotals();">
+          </div>
+        </div>` : ""}
+        <div id="purItemCalc_${idx}" style="font-size:11px; font-weight:700; color:#86efac; margin-top:6px;">
+          1 Case = ${bpc} Btl • Total: ${it.qty} Btl${isFull ? ` • ₹${it.rate.toFixed(2)}/Btl • Line: ₹${lineAmt.toFixed(2)}` : ""}
         </div>
       </div>
     `;
@@ -2024,8 +2087,12 @@ function savePurchaseEntry() {
   const supplier = document.getElementById("purSupplier").value.trim();
   const billNo = document.getElementById("purBillNo").value.trim();
 
+  if (!tpNo) {
+    document.getElementById("purTpNo").focus();
+    return showToast("T.P. No. is required to save bill!", "error");
+  }
   const validItems = purDraftItems.filter(it => it.brandId && Number(it.qty) > 0);
-  if (!validItems.length) return showToast("Add at least one item with qty > 0", "error");
+  if (!validItems.length) return showToast("Add at least one item with Case or Bottle qty > 0", "error");
   if (purchaseMode === "FULL" && !supplier) return showToast("Enter Supplier Name for Full Purchase", "error");
 
   const { sub, taxTotal, grand } = recalcPurchaseTotals();
@@ -2089,7 +2156,18 @@ function editPurchase(id) {
   document.getElementById("purTpNo").value = p.tpNo || "";
   document.getElementById("purSupplier").value = p.supplier || "";
   document.getElementById("purBillNo").value = p.billNo || "";
-  purDraftItems = JSON.parse(JSON.stringify(p.items || []));
+  purDraftItems = (p.items || []).map(it => {
+    const b = getBrand(it.brandId);
+    const bpc = bottlesPerCase(b ? b.category : "STRONG", it.size);
+    const q = Number(it.qty) || 0;
+    const r = Number(it.rate) || 0;
+    return {
+      ...it,
+      caseQty: it.caseQty !== undefined ? Number(it.caseQty) : Math.floor(q / bpc),
+      looseBtl: it.looseBtl !== undefined ? Number(it.looseBtl) : (q % bpc),
+      caseRate: it.caseRate !== undefined ? Number(it.caseRate) : Number((r * bpc).toFixed(2))
+    };
+  });
   purDraftTaxVals = {};
   (p.taxes || []).forEach(t => { purDraftTaxVals[t.id] = t.val; });
   renderPurchaseItemRows();
@@ -2449,6 +2527,11 @@ function renderExciseReport() {
   if (carryEl) {
     const ovDates = Object.keys(state.openingOverrides || {}).sort().join(", ") || "none";
     carryEl.textContent = `${typeLabel} (${fmtDate}): Op ${sumOp} + Rc ${sumRc} − Sl ${sumSl} = Cl ${sumCl} • Overrides: ${ovDates}`;
+  }
+  const fixBar = document.getElementById("reportOverrideFixBar");
+  if (fixBar) {
+    const hasOv = Boolean(state.openingOverrides && state.openingOverrides[date] && Object.keys(state.openingOverrides[date]).length > 0);
+    fixBar.style.display = hasOv ? "block" : "none";
   }
 
   const infoBanner = document.getElementById("reportHiddenInfo");
