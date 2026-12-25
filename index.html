@@ -120,24 +120,34 @@
   }
   .filter-chip.active { background: #c85a17; color: #fff; border-color: #c85a17; box-shadow: 0 2px 8px rgba(200,90,23,0.25); }
 
-  .compact-sale-row {
-    display: flex; align-items: stretch; gap: 8px;
-  }
   .date-controls {
-    flex: 1.15; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px;
   }
-  .date-controls .row { flex-wrap: nowrap; gap: 6px; }
-  .date-controls input[type="date"] { padding: 7px 8px; font-size: 12.5px; }
-  .date-controls .btn { padding: 7px 10px; font-size: 12px; flex-shrink: 0; }
+  .date-controls .row { flex-wrap: nowrap; gap: 8px; }
+  .date-controls input[type="date"] { flex: 1; min-width: 0; padding: 8px 10px; font-size: 13px; }
+  .date-controls .btn { padding: 8px 12px; font-size: 12.5px; flex-shrink: 0; }
 
-  /* Stat badge */
-  .stat-box {
-    flex: 0.95; min-width: 0;
-    background: #e8f0ea; border: 1px solid #c7d9cc; border-radius: 12px;
-    padding: 7px 10px; display: flex; flex-direction: column; justify-content: center;
+  /* Reference-style Today's Sale + Real Trend Graph Banner */
+  .sale-banner-card {
+    background: #f8faf9;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(32,32,32,0.04);
   }
-  .stat-box .k { font-size: 9px; font-weight: 800; color: var(--green); text-transform: uppercase; letter-spacing: 0.3px; }
-  .stat-box .v { font-size: 16px; font-weight: 900; color: #365940; line-height: 1.2; }
+  .sale-banner-left { min-width: 0; }
+  .sale-banner-k { font-size: 10.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .sale-banner-v { font-family: "Roboto Mono", monospace; font-size: 22px; font-weight: 800; color: #2f6f4e; line-height: 1.2; margin-top: 2px; }
+  .sale-banner-divider { width: 1px; height: 42px; background: var(--line); flex-shrink: 0; }
+  .sale-banner-right { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .sale-trend-svg { width: 54px; height: 22px; overflow: visible; flex-shrink: 0; }
+  .sale-banner-meta { font-size: 11.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .sale-trend-delta { font-size: 10.5px; font-weight: 800; white-space: nowrap; }
 
   /* Category accent stripes & low-stock highlight */
   .brand-item.cat-STRONG { border-left: 4px solid #b45309; }
@@ -486,18 +496,29 @@
   <!-- ==================== 1. SALE TAB ==================== -->
   <section id="tab-sale" class="tab-panel active">
     <div class="card" style="padding:11px 12px;">
-      <div class="compact-sale-row">
-        <div class="date-controls">
-          <label class="lbl" style="margin-bottom:1px;">Sale Date</label>
-          <div class="row">
-            <input type="date" id="saleDate" onchange="onSaleDateChange()">
-            <button class="btn btn-outline" onclick="setTodayDate('saleDate'); onSaleDateChange();">Today</button>
-          </div>
+      <div class="date-controls">
+        <label class="lbl" style="margin-bottom:1px;">Sale Date</label>
+        <div class="row">
+          <input type="date" id="saleDate" onchange="onSaleDateChange()">
+          <button class="btn btn-outline" onclick="setTodayDate('saleDate'); onSaleDateChange();">Today</button>
         </div>
-        <div class="stat-box" onclick="openProfitModal()" style="cursor:pointer;" title="Tap to view sale amount & profit breakdown">
-          <span class="k">Today Sale • Profit ▸</span>
-          <span class="v" id="soldTodayAmt" style="font-family:'Roboto Mono',monospace;">₹0</span>
-          <span style="font-size:10px; font-weight:700; color:#4b7055; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="soldTodayCount">0 Btl • ₹0</span>
+      </div>
+
+      <div class="sale-banner-card" onclick="openProfitModal()" title="Tap to view sale amount & profit breakdown">
+        <div class="sale-banner-left">
+          <div class="sale-banner-k">TODAY'S SALE</div>
+          <div class="sale-banner-v" id="soldTodayAmt">₹0</div>
+        </div>
+        <div class="sale-banner-divider"></div>
+        <div class="sale-banner-right">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="sale-trend-delta" id="saleTrendDelta" style="color:var(--muted);">vs Yesterday: —</span>
+            <svg class="sale-trend-svg" id="saleTrendSvg" viewBox="0 0 54 22" aria-hidden="true">
+              <polyline id="saleTrendLine" fill="none" stroke="#4b7055" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="2,11 19,11 36,11 52,11"/>
+              <circle id="saleTrendDot" cx="52" cy="11" r="2.8" fill="#4b7055"/>
+            </svg>
+          </div>
+          <div class="sale-banner-meta" id="soldTodayCount">0 Bottles • Profit: ₹0</div>
         </div>
       </div>
 
@@ -1556,9 +1577,55 @@ function renderSaleTab() {
   });
   const totalProfit = totalAmt - totalCost;
 
-  document.getElementById("soldTodayAmt").textContent = `₹${totalAmt.toFixed(0)}`;
-  document.getElementById("soldTodayCount").textContent = `${totalSold} Btl • Profit: ₹${totalProfit.toFixed(0)}`;
+  document.getElementById("soldTodayAmt").textContent = `₹${totalAmt.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+  document.getElementById("soldTodayCount").textContent = `${totalSold} Bottles • Profit: ₹${totalProfit.toFixed(0)}`;
   document.getElementById("salesLogCount").textContent = todaySales.length;
+
+  // Real yesterday vs selected-date bottle comparison graph
+  const [yy, mm, dd] = date.split("-").map(Number);
+  const yDt = new Date(Date.UTC(yy, (mm || 1) - 1, (dd || 1) - 1));
+  const yISO = yDt.toISOString().slice(0, 10);
+  const ySold = state.sales
+    .filter(s => s.date === yISO)
+    .reduce((acc, s) => acc + Number(s.qty || 0), 0);
+
+  const deltaEl = document.getElementById("saleTrendDelta");
+  const lineEl = document.getElementById("saleTrendLine");
+  const dotEl = document.getElementById("saleTrendDot");
+  const amtEl = document.getElementById("soldTodayAmt");
+
+  let color = "#6b635b";
+  let pts = "2,11 19,11 36,11 52,11";
+  let dotY = 11;
+  let deltaText = `Yest: ${ySold} Btl`;
+
+  if (totalSold > ySold) {
+    color = "#16a34a"; // Green upside
+    const ratio = ySold > 0 ? Math.min(1, (totalSold - ySold) / ySold) : 0.7;
+    const endY = Math.max(3, Math.round(13 - ratio * 9));
+    pts = `2,18 18,15 35,11 52,${endY}`;
+    dotY = endY;
+    const diff = totalSold - ySold;
+    deltaText = `▲ +${diff} vs yest (${ySold})`;
+  } else if (totalSold < ySold) {
+    color = "#dc2626"; // Red downside
+    const ratio = ySold > 0 ? Math.min(1, (ySold - totalSold) / ySold) : 0.7;
+    const endY = Math.min(20, Math.round(11 + ratio * 9));
+    pts = `2,4 18,8 35,14 52,${endY}`;
+    dotY = endY;
+    const diff = ySold - totalSold;
+    deltaText = `▼ -${diff} vs yest (${ySold})`;
+  } else {
+    color = "#6b635b";
+    pts = `2,11 19,11 36,11 52,11`;
+    dotY = 11;
+    deltaText = `= Same (${ySold} Btl)`;
+  }
+
+  if (deltaEl) { deltaEl.textContent = deltaText; deltaEl.style.color = color; }
+  if (lineEl) { lineEl.setAttribute("points", pts); lineEl.setAttribute("stroke", color); }
+  if (dotEl) { dotEl.setAttribute("cy", String(dotY)); dotEl.setAttribute("fill", color); }
+  if (amtEl) { amtEl.style.color = totalSold < ySold ? "#b91c1c" : "#2f6f4e"; }
 
   // Render Sales Log
   const logBody = document.getElementById("salesLogBody");
