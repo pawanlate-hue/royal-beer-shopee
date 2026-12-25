@@ -476,7 +476,7 @@
         <div class="stat-box" onclick="openProfitModal()" style="cursor:pointer; border-color:#c7d9cc; background:#e8f0ea;" title="Tap to view sale amount & profit breakdown">
           <span class="k">Today Sale • Tap Profit ▸</span>
           <span class="v" id="soldTodayAmt" style="color:#365940; font-family:'Roboto Mono',monospace;">₹0</span>
-          <span style="font-size:11px; font-weight:700; color:#86efac;" style="color:#4b7055;" id="soldTodayCount">0 Btl • Profit: ₹0</span>
+          <span style="font-size:11px; font-weight:700; color:#4b7055;" id="soldTodayCount">0 Btl • Profit: ₹0</span>
         </div>
       </div>
 
@@ -1382,17 +1382,6 @@ function computeRegisterForDate(targetDate) {
 
   const recByDate = {};
   const tpByDate = {};
-  const supRec = getSupplierRecord(supplierName);
-  if (supRec && Number(supRec.oldOutstanding || 0) > 0) {
-    rows.push({
-      date: "Opening",
-      ts: 0,
-      desc: "Old Outstanding" + (supRec.note ? " (" + supRec.note + ")" : ""),
-      credit: Number(supRec.oldOutstanding || 0),
-      debit: 0
-    });
-  }
-
   state.purchases.forEach(p => {
     const d = normDate(p.date);
     if (!d || d > target) return;
@@ -3145,6 +3134,16 @@ function togglePasswordLock() {
 // ==================== SUPPLIER STATEMENT (SHAREABLE) ====================
 function buildSupplierStatementData(supplierName, rangeVal) {
   const rows = [];
+  const supRec = getSupplierRecord(supplierName);
+  if (supRec && Number(supRec.oldOutstanding || 0) > 0) {
+    rows.push({
+      date: "Opening",
+      ts: 0,
+      desc: "Old Outstanding" + (supRec.note ? " (" + supRec.note + ")" : ""),
+      credit: Number(supRec.oldOutstanding || 0),
+      debit: 0
+    });
+  }
   const cutoff = (rangeVal === "7" || rangeVal === "30")
     ? (() => { const d = new Date(); d.setDate(d.getDate() - parseInt(rangeVal, 10)); return d.toISOString().slice(0, 10); })()
     : "";
@@ -3307,7 +3306,6 @@ function downloadSupplierStatementPDF() {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
-    // Header
     doc.setFont("helvetica", "bold");
     doc.setFontSize(16);
     doc.setTextColor(32, 32, 32);
@@ -3374,16 +3372,6 @@ function downloadSupplierStatementPDF() {
   } else {
     showToast("PDF library offline — opening print dialog", "error");
     window.print();
-  }
-}
-
-function shareSupplierStatement() {
-  const txt = formatSupplierStatementText();
-  if (!txt) return showToast("No statement to share", "error");
-  if (navigator.share) {
-    navigator.share({ title: "Supplier Statement", text: txt }).catch(() => {});
-  } else {
-    window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
   }
 }
 
