@@ -616,15 +616,26 @@
           <input type="date" id="payDate">
         </div>
       </div>
-      <div class="grid-2" style="margin-bottom:10px;">
+      <div class="grid-2" style="margin-bottom:8px;">
         <div>
           <label class="lbl">Amount Paid (₹)</label>
           <input type="number" id="payAmount" min="0" step="0.01" placeholder="0.00">
         </div>
         <div>
-          <label class="lbl">Note / Ref No.</label>
-          <input type="text" id="payNote" placeholder="e.g. RTGS / Cash / Cheque">
+          <label class="lbl">Payment Mode</label>
+          <select id="payMode">
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Cheque">Cheque</option>
+            <option value="RTGS">RTGS</option>
+            <option value="NEFT">NEFT</option>
+            <option value="Other">Other</option>
+          </select>
         </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label class="lbl">Cheque No. / Ref No. / Note</label>
+        <input type="text" id="payNote" placeholder="e.g. Cheque #452101 or UPI Ref">
       </div>
       <button class="btn btn-primary btn-block" onclick="saveSupplierPayment()">Save Payment</button>
     </div>
@@ -2546,7 +2557,7 @@ function renderSuppliersTab() {
       <div class="log-row">
         <div>
           <strong>${esc(pm.supplier)}</strong>
-          <div style="font-size:11px; color:var(--muted);">${pm.date}${pm.note ? " • " + esc(pm.note) : ""}</div>
+          <div style="font-size:11px; color:var(--muted);">${pm.date} • <strong>${esc(pm.mode || "Cash")}</strong>${pm.note ? " • " + esc(pm.note) : ""}</div>
         </div>
         <div class="row">
           <strong style="color:var(--green);">₹${Number(pm.amount).toFixed(2)}</strong>
@@ -2561,12 +2572,13 @@ function saveSupplierPayment() {
   const supplier = document.getElementById("paySupplier").value.trim();
   const date = document.getElementById("payDate").value || todayISO();
   const amount = Number(document.getElementById("payAmount").value);
+  const mode = document.getElementById("payMode") ? document.getElementById("payMode").value : "Cash";
   const note = document.getElementById("payNote").value.trim();
 
   if (!supplier) return showToast("Enter Supplier Name", "error");
   if (!amount || amount <= 0) return showToast("Enter valid payment amount", "error");
 
-  state.payments.push({ id: uid("pay"), date, supplier, amount, note, ts: Date.now() });
+  state.payments.push({ id: uid("pay"), date, supplier, amount, mode, note, ts: Date.now() });
   saveState();
   document.getElementById("payAmount").value = "";
   document.getElementById("payNote").value = "";
@@ -3139,6 +3151,8 @@ function buildSupplierStatementData(supplierName, rangeVal) {
     rows.push({
       date: "Opening",
       ts: 0,
+      refNo: "Old Bal",
+      payMode: "-",
       desc: "Old Outstanding" + (supRec.note ? " (" + supRec.note + ")" : ""),
       credit: Number(supRec.oldOutstanding || 0),
       debit: 0
@@ -3155,7 +3169,9 @@ function buildSupplierStatementData(supplierName, rangeVal) {
     rows.push({
       date: p.date || "",
       ts: p.ts || 0,
-      desc: "Purchase" + (p.billNo ? " #" + p.billNo : "") + (p.tpNo ? " (TP: " + p.tpNo + ")" : ""),
+      refNo: p.billNo ? p.billNo.trim() : "-",
+      payMode: "-",
+      desc: "Purchase",
       credit,
       debit: 0
     });
@@ -3167,7 +3183,9 @@ function buildSupplierStatementData(supplierName, rangeVal) {
     rows.push({
       date: pm.date || "",
       ts: pm.ts || 0,
-      desc: "Payment" + (pm.note ? " (" + pm.note + ")" : ""),
+      refNo: pm.note ? pm.note.trim() : "-",
+      payMode: pm.mode || "Cash",
+      desc: "Payment",
       credit: 0,
       debit
     });
@@ -3220,7 +3238,8 @@ function renderSupplierStatement() {
       <thead>
         <tr>
           <th>Date</th>
-          <th>Details</th>
+          <th>Bill / Cheque No.</th>
+          <th>Mode</th>
           <th class="num">Credit (₹)</th>
           <th class="num">Debit (₹)</th>
         </tr>
@@ -3229,18 +3248,19 @@ function renderSupplierStatement() {
         ${data.rows.map(r => `
           <tr>
             <td style="white-space:nowrap;">${esc(r.date)}</td>
-            <td>${esc(r.desc)}</td>
+            <td>${esc(r.refNo || "-")}</td>
+            <td>${esc(r.payMode || "-")}</td>
             <td class="num" style="color:var(--navy); font-weight:700;">${r.credit ? r.credit.toFixed(2) : "-"}</td>
             <td class="num" style="color:var(--green); font-weight:700;">${r.debit ? r.debit.toFixed(2) : "-"}</td>
           </tr>
         `).join("")}
         <tr style="background:#f8fafc; font-weight:800;">
-          <td colspan="2">Total (${rangeVal === "ALL" ? "All" : "Last " + rangeVal + "d"})</td>
+          <td colspan="3">Total (${rangeVal === "ALL" ? "All" : "Last " + rangeVal + "d"})</td>
           <td class="num">₹${data.totalCredit.toFixed(2)}</td>
           <td class="num">₹${data.totalDebit.toFixed(2)}</td>
         </tr>
         <tr style="background:#fef2f2; font-weight:900;">
-          <td colspan="3">Net Outstanding Balance</td>
+          <td colspan="4">Net Outstanding Balance</td>
           <td class="num" style="color:${data.closingBalance > 0 ? "var(--red)" : "var(--green)"};">₹${data.closingBalance.toFixed(2)}</td>
         </tr>
       </tbody>
@@ -3323,7 +3343,7 @@ function downloadSupplierStatementPDF() {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
     doc.setTextColor(32, 32, 32);
-    doc.text(`SUPPLIER STATEMENT: ${supplier}`, 14, 33);
+    doc.text(`SUPPLIER: ${supplier}`, 14, 33);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
@@ -3335,7 +3355,8 @@ function downloadSupplierStatementPDF() {
 
     const bodyRows = data.rows.map(r => [
       r.date,
-      r.desc,
+      r.refNo || "-",
+      r.payMode || "-",
       r.credit ? r.credit.toFixed(2) : "-",
       r.debit ? r.debit.toFixed(2) : "-",
       r.balance.toFixed(2)
@@ -3344,19 +3365,19 @@ function downloadSupplierStatementPDF() {
     if (typeof doc.autoTable === "function") {
       doc.autoTable({
         startY: 44,
-        head: [["Date", "Details", "Credit (Rs.)", "Debit (Rs.)", "Balance (Rs.)"]],
+        head: [["Date", "Bill / Cheque No.", "Mode", "Credit (Rs.)", "Debit (Rs.)", "Balance (Rs.)"]],
         body: bodyRows,
         foot: [
-          ["", `Total (${rangeVal === "ALL" ? "All" : "Last " + rangeVal + " Days"})`, data.totalCredit.toFixed(2), data.totalDebit.toFixed(2), data.closingBalance.toFixed(2)]
+          ["", `Total (${rangeVal === "ALL" ? "All" : "Last " + rangeVal + " Days"})`, "", data.totalCredit.toFixed(2), data.totalDebit.toFixed(2), data.closingBalance.toFixed(2)]
         ],
         theme: "grid",
         headStyles: { fillColor: [32, 32, 32], textColor: [255, 255, 255], fontSize: 9 },
         footStyles: { fillColor: [245, 239, 230], textColor: [32, 32, 32], fontStyle: "bold", fontSize: 9 },
         styles: { fontSize: 8.5, cellPadding: 3 },
         columnStyles: {
-          2: { halign: "right" },
           3: { halign: "right" },
-          4: { halign: "right" }
+          4: { halign: "right" },
+          5: { halign: "right" }
         }
       });
       const finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 10 : 80;
