@@ -678,7 +678,12 @@
         <button class="btn btn-amber" style="flex:1;" onclick="openOpeningModal()">Edit Opening Stock</button>
         <button class="btn btn-primary" style="flex:1;" onclick="window.print()">Print / Save PDF</button>
       </div>
-      <div id="reportCarryInfo" style="font-size:11px; color:var(--muted); margin-top:8px;"></div>
+      <div class="row" style="justify-content:space-between; margin-top:8px;">
+        <div id="reportCarryInfo" style="font-size:11px; color:var(--muted);"></div>
+        <label style="font-size:11px; color:var(--ink); display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+          <input type="checkbox" id="reportShowZero" onchange="renderExciseReport()"> Show 0-stock brands
+        </label>
+      </div>
     </div>
 
     <div id="reportHiddenInfo" class="info-banner no-print" style="display:none;"></div>
@@ -1131,7 +1136,8 @@ function loadLocalState() {
 }
 
 function saveState(pushToCloud = true) {
-  state.updatedAt = Date.now();
+  const now = Date.now();
+  state.updatedAt = Math.max(now, (state.updatedAt || 0) + 1);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {
@@ -1284,33 +1290,24 @@ function computeRegisterForDate(targetDate) {
   const normDate = (d) => String(d || "").trim().slice(0, 10);
   const target = normDate(targetDate);
 
-  // Collect all relevant dates up to target
-  const dateSet = new Set([target]);
+  // Collect all dates from earliest recorded activity/override up to target
   const ovMap = {};
+  let minDate = target;
+  const considerMin = (d) => { if (d && d < minDate) minDate = d; };
+
   Object.entries(state.openingOverrides || {}).forEach(([rawD, val]) => {
     const d = normDate(rawD);
-    if (!d) return;
+    if (!d || d > target) return;
     if (!ovMap[d]) ovMap[d] = {};
     Object.assign(ovMap[d], val || {});
-    if (d <= target) dateSet.add(d);
-  });
-  state.sales.forEach(s => { const d = normDate(s.date); if (d && d <= target) dateSet.add(d); });
-  state.purchases.forEach(p => { const d = normDate(p.date); if (d && d <= target) dateSet.add(d); });
-
-  const sortedDates = Array.from(dateSet).sort();
-
-  // Initialize running stock map: brandId -> { size -> qty }
-  const running = {};
-  state.brands.forEach(b => {
-    running[b.id] = {};
-    sizesForBrand(b).forEach(sz => running[b.id][sz] = 0);
+    considerMin(d);
   });
 
-  // Index daily sales, receipts, and TP numbers
   const salesByDate = {};
   state.sales.forEach(s => {
     const d = normDate(s.date);
     if (!d || d > target) return;
+    considerMin(d);
     if (!salesByDate[d]) salesByDate[d] = {};
     if (!salesByDate[d][s.brandId]) salesByDate[d][s.brandId] = {};
     salesByDate[d][s.brandId][s.size] = (salesByDate[d][s.brandId][s.size] || 0) + Number(s.qty || 0);
@@ -1321,6 +1318,7 @@ function computeRegisterForDate(targetDate) {
   state.purchases.forEach(p => {
     const d = normDate(p.date);
     if (!d || d > target) return;
+    considerMin(d);
     if (!recByDate[d]) recByDate[d] = {};
     if (!tpByDate[d]) tpByDate[d] = {};
     (p.items || []).forEach(it => {
@@ -1333,8 +1331,25 @@ function computeRegisterForDate(targetDate) {
     });
   });
 
+  // Walk EVERY calendar day from minDate to target so Day N closing is ALWAYS Day N+1 opening
+  const running = {};
+  state.brands.forEach(b => {
+    running[b.id] = {};
+    sizesForBrand(b).forEach(sz => running[b.id][sz] = 0);
+  });
+
+  const parseISO = (iso) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+  };
+  const toISO = (dt) => dt.toISOString().slice(0, 10);
+
+  let cur = parseISO(minDate);
+  const end = parseISO(target);
   let targetResult = {};
-  for (const d of sortedDates) {
+
+  while (cur <= end) {
+    const d = toISO(cur);
     const ov = ovMap[d] || {};
     const dSales = salesByDate[d] || {};
     const dRec = recByDate[d] || {};
@@ -1345,9 +1360,10 @@ function computeRegisterForDate(targetDate) {
       const sizes = sizesForBrand(b);
       const opening = {}, receipt = {}, sales = {}, closing = {};
       sizes.forEach(sz => {
+        // Explicit opening override on `d` sets opening; otherwise carry forward previous day's closing
         let op = running[b.id][sz] || 0;
         const brandOv = ov[b.id];
-        if (brandOv && brandOv[sz] !== undefined && brandOv[sz] !== "") {
+        if (brandOv && Object.prototype.hasOwnProperty.call(brandOv, sz) && brandOv[sz] !== undefined && brandOv[sz] !== "") {
           const parsedOp = Number(brandOv[sz]);
           if (!Number.isNaN(parsedOp)) op = parsedOp;
         }
@@ -1367,6 +1383,7 @@ function computeRegisterForDate(targetDate) {
     });
 
     if (d === target) targetResult = daySnapshot;
+    cur.setUTCDate(cur.getUTCDate() + 1);
   }
 
   return targetResult;
@@ -2381,8 +2398,9 @@ function renderExciseReport() {
   if (!isWine) {
     const strongAll = state.brands.filter(b => b.category === "STRONG");
     const mildAll = state.brands.filter(b => b.category === "MILD");
-    const strongVis = strongAll.filter(b => brandHasAnyActivity(reg[b.id], sizes));
-    const mildVis = mildAll.filter(b => brandHasAnyActivity(reg[b.id], sizes));
+    const showZero = document.getElementById("reportShowZero")?.checked;
+    const strongVis = showZero ? strongAll : strongAll.filter(b => brandHasAnyActivity(reg[b.id], sizes));
+    const mildVis = showZero ? mildAll : mildAll.filter(b => brandHasAnyActivity(reg[b.id], sizes));
     hiddenCount = (strongAll.length - strongVis.length) + (mildAll.length - mildVis.length);
 
     strongVis.forEach(b => rowsHtml += renderBrandRow(b));
@@ -2399,7 +2417,8 @@ function renderExciseReport() {
     }
   } else {
     const wineAll = state.brands.filter(b => b.category === "WINE");
-    const wineVis = wineAll.filter(b => brandHasAnyActivity(reg[b.id], sizes));
+    const showZero = document.getElementById("reportShowZero")?.checked;
+    const wineVis = showZero ? wineAll : wineAll.filter(b => brandHasAnyActivity(reg[b.id], sizes));
     hiddenCount = wineAll.length - wineVis.length;
 
     wineVis.forEach(b => rowsHtml += renderBrandRow(b));
@@ -2425,7 +2444,8 @@ function renderExciseReport() {
   });
   const carryEl = document.getElementById("reportCarryInfo");
   if (carryEl) {
-    carryEl.textContent = `${typeLabel} Summary (${fmtDate}): Opening ${sumOp} + Receipt ${sumRc} − Sales ${sumSl} = Closing ${sumCl}`;
+    const ovDates = Object.keys(state.openingOverrides || {}).sort().join(", ") || "none";
+    carryEl.textContent = `${typeLabel} (${fmtDate}): Op ${sumOp} + Rc ${sumRc} − Sl ${sumSl} = Cl ${sumCl} • Overrides: ${ovDates}`;
   }
 
   const infoBanner = document.getElementById("reportHiddenInfo");
