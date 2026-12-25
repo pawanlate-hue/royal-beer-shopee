@@ -842,7 +842,10 @@
         <div class="modal-title">Edit Opening Stock</div>
         <div style="font-size:12px; color:var(--muted);" id="openingModalSub">Date</div>
       </div>
-      <button class="close-btn" onclick="closeOpeningModal()">×</button>
+      <div class="row" style="gap:6px;">
+        <button class="btn btn-outline btn-sm" style="color:#f87171;" onclick="clearOpeningOverrideForDate()">Clear Override</button>
+        <button class="close-btn" onclick="closeOpeningModal()">×</button>
+      </div>
     </div>
     <div style="margin-bottom:8px;">
       <input type="text" id="openingSearch" placeholder="Filter brand..." oninput="renderOpeningModalRows()">
@@ -2538,6 +2541,25 @@ function saveOpeningStock() {
   renderExciseReport();
   renderSaleTab();
   showToast("Opening stock saved!", "success");
+}
+
+function clearOpeningOverrideForDate() {
+  const date = document.getElementById("reportDate").value || todayISO();
+  const type = document.getElementById("reportType").value;
+  if (!state.openingOverrides || !state.openingOverrides[date]) {
+    return showToast("No override on " + date);
+  }
+  const dayOv = state.openingOverrides[date];
+  state.brands.forEach(b => {
+    const match = type === "WINE" ? b.category === "WINE" : b.category !== "WINE";
+    if (match && dayOv[b.id] !== undefined) delete dayOv[b.id];
+  });
+  if (Object.keys(dayOv).length === 0) delete state.openingOverrides[date];
+  saveState();
+  closeOpeningModal();
+  renderExciseReport();
+  renderSaleTab();
+  showToast("Cleared override for " + date + " (using carry-forward)", "success");
 }
 
 function closeOpeningModal() {
