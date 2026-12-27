@@ -70,6 +70,13 @@
   .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
   .sync-pill.online .sync-dot { background: #22c55e; }
   .sync-pill.offline .sync-dot { background: #ef4444; }
+  .lang-btn {
+    padding: 4px 9px; border-radius: 999px;
+    border: 1px solid #c85a17; background: #faede2; color: #c85a17;
+    font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+    font-family: inherit;
+  }
+  .lang-btn:active { transform: scale(0.95); }
 
   /* Layout */
   .container { max-width: 900px; margin: 0 auto; padding: 12px; }
@@ -483,10 +490,13 @@
       <div class="shop-sub" id="hdrShopSub">LIC NO: FL/BR-2/79 • Excise Register</div>
     </div>
   </div>
-  <button class="sync-pill" id="syncPill" onclick="openTab('settings')" title="Cloud Sync Status">
-    <span class="sync-dot"></span>
-    <span id="syncText">Local Mode</span>
-  </button>
+  <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+    <button class="lang-btn" id="langToggleBtn" onclick="toggleLanguage()" title="Switch Language / भाषा बदला">मराठी</button>
+    <button class="sync-pill" id="syncPill" onclick="openTab('settings')" title="Cloud Sync Status">
+      <span class="sync-dot"></span>
+      <span id="syncText">Local Mode</span>
+    </button>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -760,6 +770,16 @@
 
   <!-- ==================== 5. SETTINGS TAB ==================== -->
   <section id="tab-settings" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span id="cfgLangTitle">🌐 Language / भाषा (This Phone Only)</span>
+        <button class="lang-btn" id="cfgLangToggleBtn" onclick="toggleLanguage()">मराठी</button>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin:0;" id="cfgLangDesc">
+        Saved only on this phone. Your father's phone can stay in Marathi while yours stays in English.
+      </p>
+    </div>
+
     <div class="card">
       <div class="card-title">
         <span>🔒 App Password Lock</span>
@@ -1166,6 +1186,184 @@ let db = null;
 let unsubscribeCloud = null;
 let syncId = localStorage.getItem(SYNC_ID_KEY) || "royal-beer-shopee";
 let isApplyingRemote = false;
+
+
+// ==================== LANGUAGE (PER-DEVICE EN / MARATHI) ====================
+const LANG_KEY = "rbs_lang";
+let currentLang = localStorage.getItem(LANG_KEY) || "en";
+
+const BRAND_MR = {
+  // Strong Beer
+  "b_kf_st": "किंगफिशर स्ट्रॉंग",
+  "b_canon": "कॅनन",
+  "b_bud_mag": "बडवायझर मॅग्नम",
+  "b_hay2000": "हेवर्ड्स २०००",
+  "b_tub_st": "टुबॉर्ग स्ट्रॉंग",
+  "b_tub_cl": "टुबॉर्ग क्लासिक",
+  "b_carl_st": "कार्लस्बर्ग स्ट्रॉंग",
+  "b_kf_umax": "किंगफिशर अल्ट्रा मॅक्स",
+  "b_kf_sm": "किंगफिशर स्मूथ",
+  "b_godf": "गॉडफादर",
+  "b_mounts": "माउंट्स",
+  "b_rc_st": "रॉयल चॅलेंज स्ट्रॉंग",
+  "b_lp_st": "लंडन पिल्सनर स्ट्रॉंग",
+  "b_kj_st": "के.जे. स्ट्रॉंग",
+  "b_kang1000": "कांगारू १०००",
+  "b_highv": "हाय व्होल्टेज",
+  "b_stok": "स्टोक",
+  "b_bul_st": "बुलेट स्ट्रॉंग",
+  "b_hay5000": "हेवर्ड्स ५०००",
+  // Mild Beer
+  "b_bud_pre": "बडवायझर प्रीमियम",
+  "b_rc": "रॉयल चॅलेंज",
+  "b_lp": "लंडन पिल्सनर",
+  "b_carl_sm": "कार्लस्बर्ग स्मूथ",
+  "b_kf_ult": "किंगफिशर अल्ट्रा",
+  "b_heink": "हायनेकेन",
+  "b_kang": "कांगारू",
+  "b_tub_gr": "टुबॉर्ग ग्रीन",
+  "b_corona": "कोरोना",
+  "b_hoeg": "होएगार्डन",
+  "b_hoeg_r": "होएगार्डन रोझ",
+  "b_bullet": "बुलेट",
+  "b_hoeg_n": "होएगार्डन नेक्टेरिन",
+  // Wine
+  "w_dia_red": "डिया रेड",
+  "w_mad_red": "मदिरा रेड",
+  "w_sidus": "सिडस पोर्ट",
+  "w_g9": "जी९ पोर्ट वाईन",
+  "w_santa": "सांता क्रूझ",
+  "w_sula1000": "सुला पोर्ट १०००",
+  "w_khass": "खास द्राक्ष",
+  "w_gogo": "गोगो",
+  "w_carrib": "कॅरिबियन स्टार",
+  "w_beloti": "बेलोटी हॉप्स",
+  "w_rio_red": "रिओ रेड",
+  "w_rio_gold": "रिओ गोल्ड",
+  "w_rio_spr": "रिओ स्प्रिट्झर",
+  "w_rio_dry": "रिओ ड्राय कॅन",
+  "w_lg_lem": "एल.जी. लेमन",
+  "w_lg_app": "एल.जी. अ‍ॅपल",
+  "w_lg_org": "एल.जी. ऑरेंज",
+  "w_lg_cran": "एल.जी. क्रॅनबेरी",
+  "w_style": "स्टाईलमन",
+  "w_samson": "सॅमसन ट्रिपल एक्स",
+  "w_yconic": "वायकोनिक",
+  "w_khiladi": "खिलाडी ३३३",
+  "w_atrangi": "डॉ. अतरंगी",
+  "w_zipp": "झिप",
+  "w_7p": "७ पीक्स",
+  "w_7pr": "७ पीक्स रेड",
+  "w_migo_r": "मिगो रेड",
+  "w_migo_w": "मिगो व्हाईट",
+  "w_bro_rico": "ब्रो कोड रिको",
+  "w_bro_red": "ब्रो रेड",
+  "w_go_app": "गो अ‍ॅपल ग्रीन",
+  "w_zam_cit": "झमाना सिट्रस",
+  "w_shotgun": "शॉटगन",
+  "w_lifeline": "लाईफलाईन",
+  "w_zam_crs": "झमाना क्रिस्टल",
+  "w_zam_trp": "झमाना ट्रॉपिक",
+  "w_eston": "एस्टन टुकटुक जामून"
+};
+
+function getBrandDisplayName(b) {
+  if (!b) return "";
+  if (currentLang === "mr" && BRAND_MR[b.id]) return BRAND_MR[b.id];
+  return b.name;
+}
+
+const I18N = {
+  en: {
+    toggleBtn: "मराठी",
+    navSale: "Sale", navPurchase: "Purchase", navSuppliers: "Suppliers", navReport: "Report", navSettings: "Settings",
+    saleDate: "Sale Date", todayBtn: "Today", todaysSale: "TODAY'S SALE",
+    all: "All", strong: "Strong Beer", mild: "Mild Beer", wine: "Wine",
+    searchPlaceholder: "Search brand name (e.g. Kingfisher, Canon)...",
+    todaysLog: "TODAY'S SALES LOG",
+    bottles: "Bottles", profit: "Profit",
+    outOfStock: "Out of Stock (0)",
+    onlineSynced: "Online Synced", localMode: "Local Mode",
+    langTitle: "🌐 Language / भाषा (This Phone Only)",
+    langDesc: "Saved only on this phone. Your father's phone can stay in Marathi while yours stays in English.",
+    shopTitle: null
+  },
+  mr: {
+    toggleBtn: "English",
+    navSale: "विक्री", navPurchase: "खरेदी", navSuppliers: "पुरवठादार", navReport: "अहवाल", navSettings: "सेटिंग्ज",
+    saleDate: "विक्री तारीख", todayBtn: "आज", todaysSale: "आजची विक्री",
+    all: "सर्व", strong: "स्ट्रॉंग बिअर", mild: "माईल्ड बिअर", wine: "वाईन",
+    searchPlaceholder: "ब्रँडचे नाव शोधा (उदा. किंगफिशर, कॅनन)...",
+    todaysLog: "आजच्या विक्रीची नोंद",
+    bottles: "बाटल्या", profit: "नफा",
+    outOfStock: "स्टॉक संपला (0)",
+    onlineSynced: "ऑनलाईन सिंक", localMode: "लोकल मोड",
+    langTitle: "🌐 भाषा (फक्त या फोनसाठी)",
+    langDesc: "ही भाषा फक्त या फोनवर सेव्ह राहील. तुमच्या वडिलांचा फोन मराठीत आणि तुमचा फोन इंग्रजीत वापरता येईल.",
+    shopTitle: "रॉयल बिअर शॉपी"
+  }
+};
+
+function t(key) {
+  return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+}
+
+function toggleLanguage() {
+  currentLang = currentLang === "mr" ? "en" : "mr";
+  localStorage.setItem(LANG_KEY, currentLang);
+  applyLanguage();
+  renderAll();
+  showToast(currentLang === "mr" ? "भाषा: मराठी" : "Language: English", "success");
+}
+
+function applyLanguage() {
+  const isMr = currentLang === "mr";
+  const topBtn = document.getElementById("langToggleBtn");
+  const cfgBtn = document.getElementById("cfgLangToggleBtn");
+  if (topBtn) topBtn.textContent = t("toggleBtn");
+  if (cfgBtn) cfgBtn.textContent = t("toggleBtn");
+
+  const lt = document.getElementById("cfgLangTitle");
+  const ld = document.getElementById("cfgLangDesc");
+  if (lt) lt.textContent = t("langTitle");
+  if (ld) ld.textContent = t("langDesc");
+
+  // Header shop title
+  const hdrName = document.getElementById("hdrShopName");
+  if (hdrName) hdrName.textContent = isMr ? "रॉयल बिअर शॉपी" : (state.shop.firmName || "ROYAL BEER SHOPEE");
+
+  // Bottom navigation
+  const navMap = { sale: "navSale", purchase: "navPurchase", suppliers: "navSuppliers", report: "navReport", settings: "navSettings" };
+  Object.keys(navMap).forEach(tab => {
+    const el = document.querySelector(`.nav-btn[data-tab="${tab}"] .lbl-t`);
+    if (el) el.textContent = t(navMap[tab]);
+  });
+
+  // Sale tab static labels
+  const saleLbl = document.querySelector("#tab-sale .date-controls label.lbl");
+  if (saleLbl) saleLbl.textContent = t("saleDate");
+  const todayBtn = document.querySelector("#tab-sale .date-controls button.btn");
+  if (todayBtn) todayBtn.textContent = t("todayBtn");
+  const bannerK = document.querySelector(".sale-banner-k");
+  if (bannerK) bannerK.textContent = t("todaysSale");
+  const searchInp = document.getElementById("saleSearch");
+  if (searchInp) searchInp.placeholder = t("searchPlaceholder");
+
+  // Category filter chips
+  const catMap = { ALL: "all", STRONG: "strong", MILD: "mild", WINE: "wine" };
+  Object.keys(catMap).forEach(cat => {
+    const chip = document.querySelector(`#saleCatFilters .filter-chip[data-cat="${cat}"]`);
+    if (chip) chip.textContent = t(catMap[cat]);
+  });
+
+  // Sales log header
+  const logDiv = document.querySelector(".log-toggle > div");
+  if (logDiv) {
+    const countSpan = document.getElementById("salesLogCount");
+    const countVal = countSpan ? countSpan.textContent : "0";
+    logDiv.innerHTML = `${t("todaysLog")} <span class="count-pill" id="salesLogCount">${countVal}</span>`;
+  }
+}
 
 // ==================== UTILITIES ====================
 function todayISO() {
@@ -1578,7 +1776,7 @@ function renderSaleTab() {
   const totalProfit = totalAmt - totalCost;
 
   document.getElementById("soldTodayAmt").textContent = `₹${totalAmt.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
-  document.getElementById("soldTodayCount").textContent = `${totalSold} Bottles • Profit: ₹${totalProfit.toFixed(0)}`;
+  document.getElementById("soldTodayCount").textContent = `${totalSold} ${t("bottles")} • ${t("profit")}: ₹${totalProfit.toFixed(0)}`;
   document.getElementById("salesLogCount").textContent = todaySales.length;
 
   // Real yesterday vs selected-date bottle comparison graph
@@ -1839,15 +2037,15 @@ function renderSaleBrandList() {
   const wrap = document.getElementById("saleBrandList");
 
   const groups = [
-    { key: "STRONG", title: "Strong Beer" },
-    { key: "MILD", title: "Mild Beer" },
-    { key: "WINE", title: "Wine" }
+    { key: "STRONG", title: t("strong") },
+    { key: "MILD", title: t("mild") },
+    { key: "WINE", title: t("wine") }
   ];
 
   let html = "";
   groups.forEach(g => {
     if (saleFilter !== "ALL" && saleFilter !== g.key) return;
-    const list = state.brands.filter(b => b.category === g.key && (!q || b.name.toLowerCase().includes(q)));
+    const list = state.brands.filter(b => b.category === g.key && (!q || b.name.toLowerCase().includes(q) || getBrandDisplayName(b).toLowerCase().includes(q)));
     if (!list.length) return;
 
     html += `<div class="section-hdr">${g.title} (${list.length})</div>`;
@@ -1862,13 +2060,13 @@ function renderSaleBrandList() {
           badges += `<span class="s-badge ${badgeCls}">${sz}: ${av}</span>`;
         }
       });
-      if (!badges) badges = `<span class="s-badge zero-stock">Out of Stock (0)</span>`;
+      if (!badges) badges = `<span class="s-badge zero-stock">${t("outOfStock")}</span>`;
 
       html += `
         <div class="brand-item cat-${b.category}" onclick="openSaleModal('${b.id}')">
           <div class="brand-thumb">${getBrandThumbHtml(b)}</div>
           <div class="brand-content">
-            <div class="brand-name">${esc(b.name)}</div>
+            <div class="brand-name">${esc(getBrandDisplayName(b))}</div>
             <div class="stock-badges">${badges}</div>
           </div>
         </div>
@@ -1890,7 +2088,7 @@ function openSaleModal(brandId) {
   const reg = computeRegisterForDate(date);
   const info = reg[brandId];
 
-  document.getElementById("saleModalBrand").textContent = b.name;
+  document.getElementById("saleModalBrand").textContent = getBrandDisplayName(b);
   document.getElementById("saleModalSub").textContent = `Date: ${date} • Tap + or enter quantity`;
   const err = document.getElementById("saleModalErr");
   err.classList.remove("show");
@@ -3121,6 +3319,7 @@ function importBackup(e) {
 function renderAll() {
   checkLockScreen();
   updateHeader();
+  applyLanguage();
   renderSaleTab();
   renderPurchaseTab();
   renderSuppliersTab();
