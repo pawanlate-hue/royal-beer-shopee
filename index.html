@@ -1134,7 +1134,12 @@ const DEFAULT_BRANDS = [
   { id: "w_lifeline", name: "LIFELINE", category: "WINE" },
   { id: "w_zam_crs", name: "ZAMANA CRSTAL", category: "WINE" },
   { id: "w_zam_trp", name: "ZAMANA TROPIC", category: "WINE" },
-  { id: "w_eston", name: "ESTON TUKTUK JAMUN", category: "WINE" }
+  { id: "w_eston", name: "ESTON TUKTUK JAMUN", category: "WINE" },
+  {"id": "w_buzz_str", "name": "BUZZBALLZ STRABERRY", "category": "WINE"},
+  {"id": "w_buzz_lem", "name": "BUZZBALLZ BERRY LEMON", "category": "WINE"},
+  {"id": "w_buzz_jam", "name": "BUZZBALLZ JAMUN MINT", "category": "WINE"},
+  {"id": "w_buzz_gua", "name": "BUZZBALL CHILLI GUAVA", "category": "WINE"},
+  {"id": "w_gogo_jam", "name": "GOGO JAMUN", "category": "WINE"}
 ];
 
 const DEFAULT_TAX_COLS = [
@@ -1162,7 +1167,137 @@ function getDefaultState() {
     taxColumns: JSON.parse(JSON.stringify(DEFAULT_TAX_COLS)),
     saleRates: {},        // { brandId: { size: rate } }
     purchaseRates: {},    // { brandId: { size: rate } }
-    openingOverrides: {}, // { "YYYY-MM-DD": { brandId: { size: qty } } }
+    openingOverrides: {
+      "2026-12-22": {
+    "w_dia_red": {
+        "750ML": 37,
+        "250ML": 140
+    },
+    "w_mad_red": {
+        "750ML": 2
+    },
+    "w_sidus": {
+        "750ML": 19,
+        "375ML": 15,
+        "180ML": 106
+    },
+    "w_g9": {
+        "750ML": 20,
+        "180ML": 97
+    },
+    "w_santa": {
+        "750ML": 44,
+        "375ML": 27,
+        "180ML": 65
+    },
+    "w_sula1000": {
+        "750ML": 16,
+        "375ML": 15,
+        "180ML": 92
+    },
+    "w_khass": {
+        "750ML": 31,
+        "180ML": 67
+    },
+    "w_gogo": {
+        "750ML": 23,
+        "180ML": 132
+    },
+    "w_carrib": {
+        "750ML": 16,
+        "180ML": 79
+    },
+    "w_beloti": {
+        "650ML": 18,
+        "250ML": 4
+    },
+    "w_rio_red": {
+        "650ML": 32,
+        "375ML": 10,
+        "250ML": 3
+    },
+    "w_rio_gold": {
+        "650ML": 22,
+        "375ML": 80,
+        "250ML": 4
+    },
+    "w_rio_spr": {
+        "250ML": 21
+    },
+    "w_rio_dry": {
+        "250ML": 21
+    },
+    "w_lg_lem": {
+        "180ML": 178
+    },
+    "w_lg_app": {
+        "180ML": 146
+    },
+    "w_lg_org": {
+        "180ML": 76
+    },
+    "w_lg_cran": {
+        "180ML": 492
+    },
+    "w_style": {
+        "180ML": 130
+    },
+    "w_samson": {
+        "180ML": 69
+    },
+    "w_yconic": {
+        "180ML": 194
+    },
+    "w_khiladi": {
+        "180ML": 77
+    },
+    "w_atrangi": {
+        "250ML": 2128
+    },
+    "w_zipp": {
+        "250ML": 47
+    },
+    "w_7p": {
+        "250ML": 47
+    },
+    "w_7pr": {
+        "250ML": 47
+    },
+    "w_migo_r": {
+        "250ML": 47
+    },
+    "w_migo_w": {
+        "250ML": 56
+    },
+    "w_bro_rico": {
+        "250ML": 45
+    },
+    "w_bro_red": {
+        "180ML": 7
+    },
+    "w_go_app": {
+        "180ML": 45
+    },
+    "w_zam_cit": {
+        "250ML": 90
+    },
+    "w_shotgun": {
+        "180ML": 18
+    },
+    "w_lifeline": {
+        "180ML": 48
+    },
+    "w_zam_crs": {
+        "180ML": 41
+    },
+    "w_zam_trp": {
+        "180ML": 25
+    },
+    "w_eston": {
+        "180ML": 125
+    }
+}
+    }, // { "YYYY-MM-DD": { brandId: { size: qty } } }
     sales: [],            // [{ id, date, brandId, size, qty, ts }]
     purchases: [],        // [{ id, date, mode, tpNo, supplier, billNo, items:[{brandId,size,qty,rate}], taxes:[{id,name,mode,sign,val,amt}], subTotal, taxTotal, grandTotal, ts }]
     payments: [],         // [{ id, date, supplier, amount, note, ts }]
@@ -1448,6 +1583,13 @@ function loadLocalState() {
   } catch (e) {
     console.warn("Local load error:", e);
   }
+  // Seed 2026-12-22 Wine Opening Balance from photo if not yet present
+  if (!state.openingOverrides) state.openingOverrides = {};
+  if (!state.openingOverrides["2026-12-22"]) {
+    state.openingOverrides["2026-12-22"] = {"w_dia_red": {"750ML": 37, "250ML": 140}, "w_mad_red": {"750ML": 2}, "w_sidus": {"750ML": 19, "375ML": 15, "180ML": 106}, "w_g9": {"750ML": 20, "180ML": 97}, "w_santa": {"750ML": 44, "375ML": 27, "180ML": 65}, "w_sula1000": {"750ML": 16, "375ML": 15, "180ML": 92}, "w_khass": {"750ML": 31, "180ML": 67}, "w_gogo": {"750ML": 23, "180ML": 132}, "w_carrib": {"750ML": 16, "180ML": 79}, "w_beloti": {"650ML": 18, "250ML": 4}, "w_rio_red": {"650ML": 32, "375ML": 10, "250ML": 3}, "w_rio_gold": {"650ML": 22, "375ML": 80, "250ML": 4}, "w_rio_spr": {"250ML": 21}, "w_rio_dry": {"250ML": 21}, "w_lg_lem": {"180ML": 178}, "w_lg_app": {"180ML": 146}, "w_lg_org": {"180ML": 76}, "w_lg_cran": {"180ML": 492}, "w_style": {"180ML": 130}, "w_samson": {"180ML": 69}, "w_yconic": {"180ML": 194}, "w_khiladi": {"180ML": 77}, "w_atrangi": {"250ML": 2128}, "w_zipp": {"250ML": 47}, "w_7p": {"250ML": 47}, "w_7pr": {"250ML": 47}, "w_migo_r": {"250ML": 47}, "w_migo_w": {"250ML": 56}, "w_bro_rico": {"250ML": 45}, "w_bro_red": {"180ML": 7}, "w_go_app": {"180ML": 45}, "w_zam_cit": {"250ML": 90}, "w_shotgun": {"180ML": 18}, "w_lifeline": {"180ML": 48}, "w_zam_crs": {"180ML": 41}, "w_zam_trp": {"180ML": 25}, "w_eston": {"180ML": 125}};
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
 }
 
 function saveState(pushToCloud = true) {
