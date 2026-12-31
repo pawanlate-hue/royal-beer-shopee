@@ -1558,6 +1558,21 @@ function setTodayDate(id) {
 }
 
 // ==================== STORAGE & FIREBASE SYNC ====================
+
+const WINE_OPENING_2026_12_22 = {"w_dia_red": {"750ML": 37, "250ML": 140}, "w_mad_red": {"750ML": 2}, "w_sidus": {"750ML": 19, "375ML": 15, "180ML": 106}, "w_g9": {"750ML": 20, "180ML": 97}, "w_santa": {"750ML": 44, "375ML": 27, "180ML": 65}, "w_sula1000": {"750ML": 16, "375ML": 15, "180ML": 92}, "w_khass": {"750ML": 31, "180ML": 67}, "w_gogo": {"750ML": 23, "180ML": 132}, "w_carrib": {"750ML": 16, "180ML": 79}, "w_beloti": {"650ML": 18, "250ML": 4}, "w_rio_red": {"650ML": 32, "375ML": 10, "250ML": 3}, "w_rio_gold": {"650ML": 22, "375ML": 80, "250ML": 4}, "w_rio_spr": {"250ML": 21}, "w_rio_dry": {"250ML": 21}, "w_lg_lem": {"180ML": 178}, "w_lg_app": {"180ML": 146}, "w_lg_org": {"180ML": 76}, "w_lg_cran": {"180ML": 492}, "w_style": {"180ML": 130}, "w_samson": {"180ML": 69}, "w_yconic": {"180ML": 194}, "w_khiladi": {"180ML": 77}, "w_atrangi": {"250ML": 2128}, "w_zipp": {"250ML": 47}, "w_7p": {"250ML": 47}, "w_7pr": {"250ML": 47}, "w_migo_r": {"250ML": 47}, "w_migo_w": {"250ML": 56}, "w_bro_rico": {"250ML": 45}, "w_bro_red": {"180ML": 7}, "w_go_app": {"180ML": 45}, "w_zam_cit": {"250ML": 90}, "w_shotgun": {"180ML": 18}, "w_lifeline": {"180ML": 48}, "w_zam_crs": {"180ML": 41}, "w_zam_trp": {"250ML": 25}, "w_eston": {"180ML": 125}};
+function ensureWineOpening22(pushToCloud = false) {
+  if (!state.openingOverrides) state.openingOverrides = {};
+  const existing = state.openingOverrides["2026-12-22"];
+  const hasAny = existing && Object.keys(existing).length > 0;
+  if (!hasAny) {
+    state.openingOverrides["2026-12-22"] = JSON.parse(JSON.stringify(WINE_OPENING_2026_12_22));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (pushToCloud) saveState(true);
+    return true;
+  }
+  return false;
+}
+
 function loadLocalState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -1665,6 +1680,8 @@ function connectSyncListener() {
         if (remote && remote.payload) {
           try {
             const parsed = JSON.parse(remote.payload);
+            const remoteOv22 = parsed.openingOverrides && parsed.openingOverrides["2026-12-22"];
+            const remoteHas22 = remoteOv22 && Object.keys(remoteOv22).length > 0;
             if ((parsed.updatedAt || 0) > (state.updatedAt || 0)) {
               isApplyingRemote = true;
               const def = getDefaultState();
@@ -1672,12 +1689,24 @@ function connectSyncListener() {
                 ...def,
                 ...parsed,
                 security: { ...def.security, ...(parsed.security || {}) },
-        shop: { ...def.shop, ...(parsed.shop || {}) },
+                shop: { ...def.shop, ...(parsed.shop || {}) },
                 brands: Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : def.brands,
                 taxColumns: Array.isArray(parsed.taxColumns) && parsed.taxColumns.length ? parsed.taxColumns : def.taxColumns
               };
+              const seeded = ensureWineOpening22(false);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               isApplyingRemote = false;
+              if (seeded) {
+                state.updatedAt = Date.now();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                pushStateToFirestore();
+              }
+              renderAll();
+            } else if (!remoteHas22) {
+              ensureWineOpening22(false);
+              state.updatedAt = Date.now();
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              pushStateToFirestore();
               renderAll();
             }
           } catch (err) {
@@ -1719,6 +1748,7 @@ function changeSyncId() {
 
 function forcePushCloud() {
   if (!db) return showToast("Firebase not connected", "error");
+  ensureWineOpening22(false);
   state.updatedAt = Date.now();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   pushStateToFirestore();
@@ -1754,9 +1784,9 @@ function computeRegisterForDate(targetDate) {
 
   Object.entries(state.openingOverrides || {}).forEach(([rawD, val]) => {
     const d = normDate(rawD);
-    if (!d || d > target) return;
+    if (!d || d > target || !val || typeof val !== "object") return;
     if (!ovMap[d]) ovMap[d] = {};
-    Object.assign(ovMap[d], val || {});
+    Object.assign(ovMap[d], val);
     considerMin(d);
   });
 
