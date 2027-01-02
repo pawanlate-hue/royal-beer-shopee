@@ -330,8 +330,8 @@
     margin-bottom: 10px;
   }
 
-  /* Print Styles (Readable Single-Page Landscape A4 Excise Register) */
-  @page { size: A4 landscape; margin: 3mm 4mm; }
+  /* Print Styles (Single-Page A4 Landscape matching reference BEER-A PDF) */
+  @page { size: A4 landscape; margin: 5mm 6mm; }
   @media print {
     html, body { background: #fff !important; padding: 0 !important; margin: 0 !important; width: 100%; height: auto; }
     .topbar, .bottom-nav, .no-print, .modal-backdrop, .toast { display: none !important; }
@@ -349,18 +349,56 @@
       page-break-inside: avoid;
       break-inside: avoid;
     }
-    .ex-top { font-size: 13px !important; margin-bottom: 2px !important; font-weight: 900 !important; }
-    .ex-meta { font-size: 9px !important; margin-bottom: 3px !important; line-height: 1.25 !important; }
-    table.ex-tbl { width: 100% !important; border-collapse: collapse !important; font-size: 8.2px !important; line-height: 1.08 !important; }
-    table.ex-tbl th, table.ex-tbl td { border: 0.7px solid #000 !important; padding: 1.5px 2px !important; }
-    table.ex-tbl th { font-size: 7.5px !important; font-weight: 800 !important; }
-    table.ex-tbl td.bname { padding-left: 3px !important; white-space: nowrap !important; font-weight: 700 !important; }
-    table.ex-tbl td.tpcol { font-size: 7px !important; max-width: 65px !important; }
-    table.ex-tbl tr.total-row td, table.ex-tbl tr.grand-row td { font-size: 8.4px !important; font-weight: 900 !important; }
+    .ex-top { font-size: 14px !important; margin-bottom: 3px !important; font-weight: 900 !important; letter-spacing: 0.4px; }
+    .ex-meta { font-size: 9.5px !important; margin-bottom: 4px !important; line-height: 1.3 !important; }
+    table.ex-tbl {
+      width: 100% !important;
+      table-layout: fixed !important;
+      border-collapse: collapse !important;
+      font-size: 9px !important;
+      line-height: 1.12 !important;
+    }
+    table.ex-tbl th, table.ex-tbl td {
+      border: 0.8px solid #000 !important;
+      padding: 1.6px 2px !important;
+      overflow: hidden !important;
+    }
+    table.ex-tbl th { font-size: 7.8px !important; font-weight: 800 !important; background: #f1f5f9 !important; }
+    table.ex-tbl th.col-brand, table.ex-tbl td.bname {
+      width: 18% !important;
+      min-width: 0 !important;
+      text-align: left !important;
+      padding-left: 4px !important;
+      white-space: nowrap !important;
+      font-weight: 700 !important;
+      font-size: 8.6px !important;
+    }
+    table.ex-tbl th.col-tp, table.ex-tbl td.tpcol {
+      width: 5.5% !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      font-size: 7.5px !important;
+      font-weight: 700 !important;
+      word-break: break-all !important;
+      text-align: center !important;
+      padding: 1px !important;
+    }
+    table.ex-tbl tr.total-row td, table.ex-tbl tr.grand-row td {
+      font-size: 9px !important;
+      font-weight: 900 !important;
+      background: #e2e8f0 !important;
+    }
+    table.ex-tbl tr.grand-row td { background: #cbd5e1 !important; }
     table.ex-tbl tr { page-break-inside: avoid; break-inside: avoid; }
-    .excise-sheet.wine-sheet table.ex-tbl { font-size: 7.8px !important; line-height: 1.04 !important; }
-    .excise-sheet.wine-sheet table.ex-tbl th { font-size: 6.8px !important; padding: 1.2px 1px !important; }
-    .excise-sheet.wine-sheet table.ex-tbl td { padding: 1.1px 1.2px !important; }
+
+    /* Wine register has 28 size columns (4 x 7), so adjust proportionally */
+    .excise-sheet.wine-sheet table.ex-tbl { font-size: 7.8px !important; line-height: 1.05 !important; }
+    .excise-sheet.wine-sheet table.ex-tbl th { font-size: 6.5px !important; padding: 1.2px 1px !important; }
+    .excise-sheet.wine-sheet table.ex-tbl td { padding: 1.2px 1px !important; }
+    .excise-sheet.wine-sheet table.ex-tbl th.col-brand,
+    .excise-sheet.wine-sheet table.ex-tbl td.bname { width: 15% !important; font-size: 7.4px !important; padding-left: 2.5px !important; }
+    .excise-sheet.wine-sheet table.ex-tbl th.col-tp,
+    .excise-sheet.wine-sheet table.ex-tbl td.tpcol { width: 4.5% !important; font-size: 6.5px !important; }
   }
 
   /* Premium Royal Beer Lock Screen */
@@ -3156,8 +3194,8 @@ function renderExciseReport() {
     <table class="ex-tbl">
       <thead>
         <tr>
-          <th rowspan="3" style="min-width:130px;">NAME OF BRAND</th>
-          <th rowspan="3" style="min-width:65px;">T.P. NO</th>
+          <th rowspan="3" class="col-brand" style="min-width:130px;">NAME OF BRAND</th>
+          <th rowspan="3" class="col-tp" style="min-width:44px; width:44px;">T.P. NO</th>
           <th colspan="${colCount}">OPENING BALANCE</th>
           <th colspan="${colCount}">RECEIPT</th>
           <th colspan="${colCount}">SALES</th>
