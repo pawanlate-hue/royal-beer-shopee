@@ -330,19 +330,29 @@
     margin-bottom: 10px;
   }
 
-  /* Print Styles (Landscape A4 Excise Register) */
-  @page { size: A4 landscape; margin: 7mm; }
+  /* Print Styles (Single-Page Landscape A4 Excise Register) */
+  @page { size: A4 landscape; margin: 4mm; }
   @media print {
-    body { background: #fff; padding: 0; margin: 0; }
+    html, body { background: #fff !important; padding: 0 !important; margin: 0 !important; width: 100%; height: auto; }
     .topbar, .bottom-nav, .no-print, .modal-backdrop, .toast { display: none !important; }
-    .container { max-width: none; padding: 0; margin: 0; }
+    .container { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
     .tab-panel { display: none !important; }
     #tab-report { display: block !important; }
-    .card { border: none; box-shadow: none; padding: 0; margin: 0; }
-    .report-scroll { overflow: visible; border: none; }
-    .excise-sheet, .excise-sheet.wine-sheet { min-width: 0; width: 100%; padding: 0; }
-    table.ex-tbl { font-size: 9px; }
-    table.ex-tbl th, table.ex-tbl td { padding: 2.5px 2px; }
+    .card { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+    .report-scroll { overflow: visible !important; border: none !important; }
+    .excise-sheet, .excise-sheet.wine-sheet {
+      min-width: 0 !important;
+      width: 100% !important;
+      padding: 0 !important;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .ex-top { font-size: 12px !important; margin-bottom: 2px !important; }
+    .ex-meta { font-size: 8.5px !important; margin-bottom: 3px !important; line-height: 1.2 !important; }
+    table.ex-tbl { font-size: 7.2px !important; line-height: 1.05 !important; }
+    table.ex-tbl th, table.ex-tbl td { padding: 1.2px 1.5px !important; }
+    table.ex-tbl td.bname { padding-left: 3px !important; white-space: normal !important; }
+    table.ex-tbl tr { page-break-inside: avoid; break-inside: avoid; }
   }
 
   /* Premium Royal Beer Lock Screen */
@@ -743,13 +753,18 @@
       </div>
       <div class="row">
         <button class="btn btn-amber" style="flex:1;" onclick="openOpeningModal()">Edit Opening Stock</button>
-        <button class="btn btn-primary" style="flex:1;" onclick="window.print()">Print / Save PDF</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="printExciseReportOnePage()">Download / Print PDF</button>
       </div>
       <div class="row" style="justify-content:space-between; margin-top:8px;">
         <div id="reportCarryInfo" style="font-size:11px; color:var(--muted);"></div>
         <label style="font-size:11px; color:var(--ink); display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
           <input type="checkbox" id="reportShowZero" onchange="renderExciseReport()"> Show 0-stock brands
         </label>
+      </div>
+      <div style="margin-top:8px;">
+        <button class="btn btn-green btn-sm" style="width:100%;" onclick="forceLoadWineOpening22()">
+          Load 22/12/2026 Wine Opening Balance (From Photo)
+        </button>
       </div>
       <div id="reportOverrideFixBar" style="display:none; margin-top:8px;">
         <button class="btn btn-outline btn-sm" style="color:#f87171; border-color:rgba(248,113,113,0.45); width:100%;" onclick="clearOpeningOverrideForDate()">
@@ -1558,6 +1573,37 @@ function setTodayDate(id) {
 }
 
 // ==================== STORAGE & FIREBASE SYNC ====================
+
+const WINE_OPENING_2026_12_22 = {"w_dia_red": {"750ML": 37, "250ML": 140}, "w_mad_red": {"750ML": 2}, "w_sidus": {"750ML": 19, "375ML": 15, "180ML": 106}, "w_g9": {"750ML": 20, "180ML": 97}, "w_santa": {"750ML": 44, "375ML": 27, "180ML": 65}, "w_sula1000": {"750ML": 16, "375ML": 15, "180ML": 92}, "w_khass": {"750ML": 31, "180ML": 67}, "w_gogo": {"750ML": 23, "180ML": 132}, "w_carrib": {"750ML": 16, "180ML": 79}, "w_beloti": {"650ML": 18, "250ML": 4}, "w_rio_red": {"650ML": 32, "375ML": 10, "250ML": 3}, "w_rio_gold": {"650ML": 22, "375ML": 80, "250ML": 4}, "w_rio_spr": {"250ML": 21}, "w_rio_dry": {"250ML": 21}, "w_lg_lem": {"180ML": 178}, "w_lg_app": {"180ML": 146}, "w_lg_org": {"180ML": 76}, "w_lg_cran": {"180ML": 492}, "w_style": {"180ML": 130}, "w_samson": {"180ML": 69}, "w_yconic": {"180ML": 194}, "w_khiladi": {"180ML": 77}, "w_atrangi": {"250ML": 2128}, "w_zipp": {"250ML": 47}, "w_7p": {"250ML": 47}, "w_7pr": {"250ML": 47}, "w_migo_r": {"250ML": 47}, "w_migo_w": {"250ML": 56}, "w_bro_rico": {"250ML": 45}, "w_bro_red": {"180ML": 7}, "w_go_app": {"180ML": 45}, "w_zam_cit": {"250ML": 90}, "w_shotgun": {"180ML": 18}, "w_lifeline": {"180ML": 48}, "w_zam_crs": {"180ML": 41}, "w_zam_trp": {"250ML": 25}, "w_eston": {"180ML": 125}};
+function getOvTotalBottles(ov) {
+  if (!ov || typeof ov !== "object") return 0;
+  let sum = 0;
+  Object.values(ov).forEach(sizes => {
+    if (!sizes || typeof sizes !== "object") return;
+    Object.values(sizes).forEach(q => { sum += Number(q) || 0; });
+  });
+  return sum;
+}
+
+function ensureWineOpening22(pushToCloud = false, force = false) {
+  if (!state.openingOverrides) state.openingOverrides = {};
+  const existing = state.openingOverrides["2026-12-22"];
+  const total = getOvTotalBottles(existing);
+  if (force || total === 0) {
+    state.openingOverrides["2026-12-22"] = JSON.parse(JSON.stringify(WINE_OPENING_2026_12_22));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (pushToCloud) saveState(true);
+    return true;
+  }
+  return false;
+}
+
+function forceLoadWineOpening22() {
+  ensureWineOpening22(true, true);
+  renderAll();
+  showToast("Loaded 22/12/2026 Wine opening balances & synced!", "success");
+}
+
 function loadLocalState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -1665,6 +1711,8 @@ function connectSyncListener() {
         if (remote && remote.payload) {
           try {
             const parsed = JSON.parse(remote.payload);
+            const remoteOv22 = parsed.openingOverrides && parsed.openingOverrides["2026-12-22"];
+            const remoteHas22 = getOvTotalBottles(remoteOv22) > 0;
             if ((parsed.updatedAt || 0) > (state.updatedAt || 0)) {
               isApplyingRemote = true;
               const def = getDefaultState();
@@ -1672,12 +1720,24 @@ function connectSyncListener() {
                 ...def,
                 ...parsed,
                 security: { ...def.security, ...(parsed.security || {}) },
-        shop: { ...def.shop, ...(parsed.shop || {}) },
+                shop: { ...def.shop, ...(parsed.shop || {}) },
                 brands: Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : def.brands,
                 taxColumns: Array.isArray(parsed.taxColumns) && parsed.taxColumns.length ? parsed.taxColumns : def.taxColumns
               };
+              const seeded = ensureWineOpening22(false);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               isApplyingRemote = false;
+              if (seeded) {
+                state.updatedAt = Date.now();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                pushStateToFirestore();
+              }
+              renderAll();
+            } else if (!remoteHas22) {
+              ensureWineOpening22(false);
+              state.updatedAt = Date.now();
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              pushStateToFirestore();
               renderAll();
             }
           } catch (err) {
@@ -1719,6 +1779,7 @@ function changeSyncId() {
 
 function forcePushCloud() {
   if (!db) return showToast("Firebase not connected", "error");
+  ensureWineOpening22(false);
   state.updatedAt = Date.now();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   pushStateToFirestore();
@@ -1754,9 +1815,9 @@ function computeRegisterForDate(targetDate) {
 
   Object.entries(state.openingOverrides || {}).forEach(([rawD, val]) => {
     const d = normDate(rawD);
-    if (!d || d > target) return;
+    if (!d || d > target || !val || typeof val !== "object") return;
     if (!ovMap[d]) ovMap[d] = {};
-    Object.assign(ovMap[d], val || {});
+    Object.assign(ovMap[d], val);
     considerMin(d);
   });
 
@@ -3035,6 +3096,50 @@ function brandHasAnyActivity(info, sizes) {
     }
   }
   return false;
+}
+
+
+function formatReportFilename(dateISO, type) {
+  const parts = String(dateISO || "").split("-");
+  let shortDate = dateISO || "";
+  if (parts.length === 3) {
+    const [y, m, d] = parts;
+    shortDate = `${d}-${m}-${y.slice(-2)}`;
+  }
+  const kind = type === "WINE" ? "Wine" : "Beer";
+  return `${shortDate} ${kind} Report`;
+}
+
+function printExciseReportOnePage() {
+  const date = document.getElementById("reportDate").value || todayISO();
+  const type = document.getElementById("reportType").value || "BEER";
+  const prevTitle = document.title;
+  const baseName = formatReportFilename(date, type);
+  document.title = baseName;
+
+  // Auto-scale sheet to fit 1 landscape A4 page if taller than printable height
+  const sheet = document.querySelector("#exciseSheetContainer .excise-sheet");
+  const prevZoom = sheet ? sheet.style.zoom : "";
+  const prevTransform = sheet ? sheet.style.transform : "";
+  if (sheet) {
+    const targetPx = 720; // ~190mm at 96dpi
+    const h = sheet.scrollHeight || sheet.offsetHeight || 0;
+    if (h > targetPx) {
+      const ratio = Math.max(0.55, Math.min(1, targetPx / h));
+      sheet.style.zoom = String(ratio.toFixed(3));
+    }
+  }
+
+  showToast(`Saving as "${baseName}.pdf" — set Layout: Landscape & Margins: None/Min`, "success");
+  window.print();
+
+  setTimeout(() => {
+    if (sheet) {
+      sheet.style.zoom = prevZoom;
+      sheet.style.transform = prevTransform;
+    }
+    document.title = prevTitle;
+  }, 1200);
 }
 
 function renderExciseReport() {
