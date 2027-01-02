@@ -330,8 +330,8 @@
     margin-bottom: 10px;
   }
 
-  /* Print Styles (Single-Page Landscape A4 Excise Register) */
-  @page { size: A4 landscape; margin: 4mm; }
+  /* Print Styles (Readable Single-Page Landscape A4 Excise Register) */
+  @page { size: A4 landscape; margin: 3mm 4mm; }
   @media print {
     html, body { background: #fff !important; padding: 0 !important; margin: 0 !important; width: 100%; height: auto; }
     .topbar, .bottom-nav, .no-print, .modal-backdrop, .toast { display: none !important; }
@@ -344,15 +344,23 @@
       min-width: 0 !important;
       width: 100% !important;
       padding: 0 !important;
+      zoom: 1 !important;
+      transform: none !important;
       page-break-inside: avoid;
       break-inside: avoid;
     }
-    .ex-top { font-size: 12px !important; margin-bottom: 2px !important; }
-    .ex-meta { font-size: 8.5px !important; margin-bottom: 3px !important; line-height: 1.2 !important; }
-    table.ex-tbl { font-size: 7.2px !important; line-height: 1.05 !important; }
-    table.ex-tbl th, table.ex-tbl td { padding: 1.2px 1.5px !important; }
-    table.ex-tbl td.bname { padding-left: 3px !important; white-space: normal !important; }
+    .ex-top { font-size: 13px !important; margin-bottom: 2px !important; font-weight: 900 !important; }
+    .ex-meta { font-size: 9px !important; margin-bottom: 3px !important; line-height: 1.25 !important; }
+    table.ex-tbl { width: 100% !important; border-collapse: collapse !important; font-size: 8.2px !important; line-height: 1.08 !important; }
+    table.ex-tbl th, table.ex-tbl td { border: 0.7px solid #000 !important; padding: 1.5px 2px !important; }
+    table.ex-tbl th { font-size: 7.5px !important; font-weight: 800 !important; }
+    table.ex-tbl td.bname { padding-left: 3px !important; white-space: nowrap !important; font-weight: 700 !important; }
+    table.ex-tbl td.tpcol { font-size: 7px !important; max-width: 65px !important; }
+    table.ex-tbl tr.total-row td, table.ex-tbl tr.grand-row td { font-size: 8.4px !important; font-weight: 900 !important; }
     table.ex-tbl tr { page-break-inside: avoid; break-inside: avoid; }
+    .excise-sheet.wine-sheet table.ex-tbl { font-size: 7.8px !important; line-height: 1.04 !important; }
+    .excise-sheet.wine-sheet table.ex-tbl th { font-size: 6.8px !important; padding: 1.2px 1px !important; }
+    .excise-sheet.wine-sheet table.ex-tbl td { padding: 1.1px 1.2px !important; }
   }
 
   /* Premium Royal Beer Lock Screen */
@@ -760,11 +768,6 @@
         <label style="font-size:11px; color:var(--ink); display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
           <input type="checkbox" id="reportShowZero" onchange="renderExciseReport()"> Show 0-stock brands
         </label>
-      </div>
-      <div style="margin-top:8px;">
-        <button class="btn btn-green btn-sm" style="width:100%;" onclick="forceLoadWineOpening22()">
-          Load 22/12/2026 Wine Opening Balance (From Photo)
-        </button>
       </div>
       <div id="reportOverrideFixBar" style="display:none; margin-top:8px;">
         <button class="btn btn-outline btn-sm" style="color:#f87171; border-color:rgba(248,113,113,0.45); width:100%;" onclick="clearOpeningOverrideForDate()">
@@ -3117,27 +3120,10 @@ function printExciseReportOnePage() {
   const baseName = formatReportFilename(date, type);
   document.title = baseName;
 
-  // Auto-scale sheet to fit 1 landscape A4 page if taller than printable height
-  const sheet = document.querySelector("#exciseSheetContainer .excise-sheet");
-  const prevZoom = sheet ? sheet.style.zoom : "";
-  const prevTransform = sheet ? sheet.style.transform : "";
-  if (sheet) {
-    const targetPx = 720; // ~190mm at 96dpi
-    const h = sheet.scrollHeight || sheet.offsetHeight || 0;
-    if (h > targetPx) {
-      const ratio = Math.max(0.55, Math.min(1, targetPx / h));
-      sheet.style.zoom = String(ratio.toFixed(3));
-    }
-  }
-
-  showToast(`Saving as "${baseName}.pdf" — set Layout: Landscape & Margins: None/Min`, "success");
+  showToast(`Saving as "${baseName}.pdf" — set Layout: Landscape & Paper: A4`, "success");
   window.print();
 
   setTimeout(() => {
-    if (sheet) {
-      sheet.style.zoom = prevZoom;
-      sheet.style.transform = prevTransform;
-    }
     document.title = prevTitle;
   }, 1200);
 }
